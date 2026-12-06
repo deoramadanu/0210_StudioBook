@@ -19,14 +19,25 @@ data class Studio(
 data class Equipment(
     val id: String = "",
     val name: String = "",
+    val category: String = "Umum",
     val pricePerSession: Int = 0,
     val stock: Int = 1,
     val isAvailable: Boolean = true
 )
 
+data class Band(
+    val id: String = "",
+    val userId: String = "",
+    val bandName: String = "",
+    val genre: String = "",
+    val memberCount: Int = 4,
+    val contactPhone: String = ""
+)
+
 data class Booking(
     val id: String = "",
     val userId: String = "",
+    val bandId: String? = null,
     val bandName: String = "",
     val bookerName: String = "",
     val studioId: String = "",
@@ -35,8 +46,23 @@ data class Booking(
     val equipmentName: String? = null,
     val date: String = "",
     val timeSlot: String = "",
+    val durationHours: Int = 2,
     val totalPrice: Int = 0,
-    val status: String = "Pending" // Pending, Confirmed, Completed
+    val transferConfirmed: Boolean = true,
+    val status: String = "Pending" // Hanya "Pending" atau "Confirmed" (non-refundable)
+)
+
+data class LocalReceipt(
+    val receiptId: String = "",
+    val bookingId: String = "",
+    val bandName: String = "",
+    val studioName: String = "",
+    val bookingDate: String = "",
+    val timeSlot: String = "",
+    val totalPrice: Int = 0,
+    val note: String = "",
+    val imageLocalPath: String? = null,
+    val savedAt: String = ""
 )
 
 data class AuthSession(
