@@ -30,12 +30,20 @@ class StudioViewModel(
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
 
+    private val _userName = MutableStateFlow(repository.demoUser.name)
+    val userName: StateFlow<String> = _userName.asStateFlow()
+
     private val _userEmail = MutableStateFlow(repository.demoUser.email)
     val userEmail: StateFlow<String> = _userEmail.asStateFlow()
 
     private val adminCredentials = mapOf(
         "admin@studiobook.id" to "admindeo2026",
         "admin.studiobook@gmail.com" to "admindeo2026"
+    )
+
+    // Akun user lokal sementara sebelum backend API tersambung
+    private val registeredUsers = mutableMapOf(
+        repository.demoUser.email.lowercase() to Pair(repository.demoUser.name, "user123")
     )
 
     init {
@@ -50,6 +58,31 @@ class StudioViewModel(
         _hasSeenWelcome.value = false
     }
 
+    fun register(name: String, email: String, password: String): Result<Unit> {
+        val cleanName = name.trim()
+        val cleanEmail = email.trim().lowercase()
+        if (cleanName.isBlank() || cleanEmail.isBlank() || password.isBlank()) {
+            return Result.failure(IllegalArgumentException("Nama, email, dan password wajib diisi!"))
+        }
+        if (!cleanEmail.contains("@") || !cleanEmail.contains(".")) {
+            return Result.failure(IllegalArgumentException("Format email tidak valid!"))
+        }
+        if (password.length < 6) {
+            return Result.failure(IllegalArgumentException("Password minimal 6 karakter!"))
+        }
+        if (adminCredentials.containsKey(cleanEmail) || registeredUsers.containsKey(cleanEmail)) {
+            return Result.failure(IllegalStateException("Email sudah terdaftar! Silakan login."))
+        }
+
+        registeredUsers[cleanEmail] = Pair(cleanName, password)
+        _userName.value = cleanName
+        _userEmail.value = email.trim()
+        _isAdmin.value = false
+        _isLoggedIn.value = true
+        refreshAndPurgeExpiredBookings()
+        return Result.success(Unit)
+    }
+
     fun login(email: String, password: String): Result<Unit> {
         val cleanEmail = email.trim().lowercase()
         if (cleanEmail.isBlank() || password.isBlank()) {
@@ -57,17 +90,26 @@ class StudioViewModel(
         }
 
         val expectedAdminPassword = adminCredentials[cleanEmail]
-        val isAdminLogin = if (expectedAdminPassword != null) {
+        if (expectedAdminPassword != null) {
             if (password != expectedAdminPassword) {
                 return Result.failure(IllegalArgumentException("Password akun admin salah!"))
             }
-            true
-        } else {
-            false
+            _userName.value = "Admin StudioBook"
+            _userEmail.value = email.trim()
+            _isAdmin.value = true
+            _isLoggedIn.value = true
+            refreshAndPurgeExpiredBookings()
+            return Result.success(Unit)
         }
 
+        val existingUser = registeredUsers[cleanEmail]
+        if (existingUser != null && existingUser.second != password) {
+            return Result.failure(IllegalArgumentException("Password akun salah!"))
+        }
+
+        _userName.value = existingUser?.first ?: email.substringBefore("@").ifBlank { repository.demoUser.name }
         _userEmail.value = email.trim()
-        _isAdmin.value = isAdminLogin
+        _isAdmin.value = false
         _isLoggedIn.value = true
         refreshAndPurgeExpiredBookings()
         return Result.success(Unit)
