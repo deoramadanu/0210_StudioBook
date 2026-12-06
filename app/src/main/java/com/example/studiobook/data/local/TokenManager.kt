@@ -14,6 +14,7 @@ class TokenManager(private val context: Context) {
     companion object {
         private val ACCESS_TOKEN = stringPreferencesKey("access_token")
         private val REFRESH_TOKEN = stringPreferencesKey("refresh_token")
+        private val USER_ID = stringPreferencesKey("user_id")
         private val USER_ROLE = stringPreferencesKey("user_role")
         private val USER_NAME = stringPreferencesKey("user_name")
         private val USER_EMAIL = stringPreferencesKey("user_email")
@@ -25,6 +26,10 @@ class TokenManager(private val context: Context) {
 
     val refreshTokenFlow: Flow<String?> = context.dataStore.data.map { prefs ->
         prefs[REFRESH_TOKEN]
+    }
+
+    val userIdFlow: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[USER_ID] ?: ""
     }
 
     val userRoleFlow: Flow<String> = context.dataStore.data.map { prefs ->
@@ -44,11 +49,13 @@ class TokenManager(private val context: Context) {
         refreshToken: String,
         name: String,
         email: String,
-        role: String
+        role: String,
+        userId: String = ""
     ) {
         context.dataStore.edit { prefs ->
             prefs[ACCESS_TOKEN] = accessToken
             prefs[REFRESH_TOKEN] = refreshToken
+            prefs[USER_ID] = userId
             prefs[USER_NAME] = name
             prefs[USER_EMAIL] = email
             prefs[USER_ROLE] = role
