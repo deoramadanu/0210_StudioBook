@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountCircle
@@ -55,7 +57,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,16 +69,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.example.studiobook.data.model.Booking
 import com.example.studiobook.data.model.Equipment
 import com.example.studiobook.data.model.Studio
 import com.example.studiobook.ui.component.EquipmentItemCard
 import com.example.studiobook.ui.component.StatSummaryCard
 import com.example.studiobook.ui.component.StudioItemCard
+import com.example.studiobook.ui.navigation.Screen
 import com.example.studiobook.ui.viewmodel.StudioViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,43 +97,111 @@ fun StudioSimulationScreen(
     val equipments by viewModel.equipments.collectAsStateWithLifecycle()
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val hasSeenWelcome by viewModel.hasSeenWelcome.collectAsStateWithLifecycle()
     val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
-    val isLoggedIn by viewModel.isLoggedIn.collectAsStateWithLifecycle()
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
     val userEmail by viewModel.userEmail.collectAsStateWithLifecycle()
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    val rootNavController = rememberNavController()
+
+    NavHost(
+        navController = rootNavController,
+        startDestination = Screen.Welcome.route
+    ) {
+        composable(Screen.Welcome.route) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                WelcomeScreen(
+                    onGetStarted = {
+                        viewModel.continueFromWelcome()
+                        rootNavController.navigate(Screen.Login.route)
+                    }
+                )
+            }
+        }
+
+        composable(Screen.Login.route) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                LoginScreen(
+                    initialEmail = userEmail,
+                    onBackToWelcome = {
+                        viewModel.backToWelcome()
+                        rootNavController.popBackStack()
+                    },
+                    onGoToRegister = {
+                        rootNavController.navigate(Screen.Register.route)
+                    },
+                    onLoginSuccess = { inputEmail, inputPass ->
+                        val res = viewModel.login(inputEmail, inputPass)
+                        if (res.isSuccess) {
+                            rootNavController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.Welcome.route) { inclusive = true }
+                            }
+                        }
+                        res
+                    }
+                )
+            }
+        }
+
+        composable(Screen.Register.route) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                RegisterScreen(
+                    onBackToLogin = { rootNavController.popBackStack() },
+                    onRegisterSuccess = { inputName, inputEmail, inputPass ->
+                        val res = viewModel.register(inputName, inputEmail, inputPass)
+                        if (res.isSuccess) {
+                            rootNavController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.Welcome.route) { inclusive = true }
+                            }
+                        }
+                        res
+                    }
+                )
+            }
+        }
+
+        composable(Screen.Home.route) {
+            MainAppShell(
+                viewModel = viewModel,
+                studios = studios,
+                equipments = equipments,
+                bookings = bookings,
+                searchQuery = searchQuery,
+                isAdmin = isAdmin,
+                userName = userName,
+                userEmail = userEmail,
+                onLogout = {
+                    viewModel.logout()
+                    rootNavController.navigate(Screen.Login.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainAppShell(
+    viewModel: StudioViewModel,
+    studios: List<Studio>,
+    equipments: List<Equipment>,
+    bookings: List<Booking>,
+    searchQuery: String,
+    isAdmin: Boolean,
+    userName: String,
+    userEmail: String,
+    onLogout: () -> Unit
+) {
+    val tabNavController = rememberNavController()
+    val backStackEntry by tabNavController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: Screen.Home.route
+
     var studioToBook by remember { mutableStateOf<Studio?>(null) }
     var showAddStudioDialog by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-
-    if (!hasSeenWelcome) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            WelcomeScreen(
-                onGetStarted = { viewModel.continueFromWelcome() }
-            )
-        }
-        return
-    }
-
-    if (!isLoggedIn) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            LoginScreen(
-                initialEmail = userEmail,
-                onBackToWelcome = { viewModel.backToWelcome() },
-                onLoginSuccess = { inputEmail, inputPass ->
-                    val res = viewModel.login(inputEmail, inputPass)
-                    if (res.isSuccess) {
-                        selectedTab = 0
-                    }
-                    res
-                }
-            )
-        }
-        return
-    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -142,6 +218,14 @@ fun StudioSimulationScreen(
         }
     }
 
+    fun navigateTab(route: String) {
+        tabNavController.navigate(route) {
+            popUpTo(tabNavController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -153,7 +237,8 @@ fun StudioSimulationScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (isAdmin) "Mode Admin • ACC Transfer & Kelola Studio" else "Rental Studio Musik & Tracking Slot Jadwal",
+                            text = if (isAdmin) "Mode Admin • ACC Transfer & Kelola Studio"
+                            else "Rental Studio Musik & Tracking Slot Jadwal",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -165,84 +250,93 @@ fun StudioSimulationScreen(
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
+                    selected = currentRoute == Screen.Home.route,
+                    onClick = { navigateTab(Screen.Home.route) },
                     icon = { Icon(Icons.Default.Home, contentDescription = "Beranda") },
                     label = { Text("Beranda") }
                 )
                 NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
+                    selected = currentRoute == Screen.Studios.route,
+                    onClick = { navigateTab(Screen.Studios.route) },
                     icon = { Icon(Icons.Default.LibraryMusic, contentDescription = "Studio & Alat") },
                     label = { Text("Studio & Alat") }
                 )
                 NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
+                    selected = currentRoute == Screen.Bookings.route,
+                    onClick = { navigateTab(Screen.Bookings.route) },
                     icon = { Icon(Icons.Default.CalendarMonth, contentDescription = "Jadwal") },
                     label = { Text("Jadwal") }
                 )
                 NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
+                    selected = currentRoute == Screen.Profile.route,
+                    onClick = { navigateTab(Screen.Profile.route) },
                     icon = { Icon(Icons.Default.Person, contentDescription = "Profil") },
                     label = { Text("Profil") }
                 )
             }
         }
     ) { innerPadding ->
-        when (selectedTab) {
-            0 -> HomeTab(
-                modifier = Modifier.padding(innerPadding),
-                userName = viewModel.currentUser.name,
-                isAdmin = isAdmin,
-                studios = studios,
-                bookings = bookings,
-                onGoToStudios = { selectedTab = 1 },
-                onGoToBookings = { selectedTab = 2 }
-            )
-            1 -> StudiosTab(
-                modifier = Modifier.padding(innerPadding),
-                studios = filteredStudios,
-                equipments = equipments,
-                searchQuery = searchQuery,
-                isAdmin = isAdmin,
-                onSearchChange = viewModel::onSearchQueryChange,
-                onOpenBookingDialog = { studio -> studioToBook = studio },
-                onOpenAddStudio = { showAddStudioDialog = true },
-                onToggleStudio = viewModel::toggleStudioAvailability,
-                onDeleteStudio = { id ->
-                    viewModel.deleteStudio(id)
-                    scope.launch { snackbarHostState.showSnackbar("Studio dihapus") }
-                }
-            )
-            2 -> BookingsTab(
-                modifier = Modifier.padding(innerPadding),
-                bookings = bookings,
-                isAdmin = isAdmin,
-                onConfirm = { id ->
-                    viewModel.confirmBooking(id)
-                    scope.launch {
-                        snackbarHostState.showSnackbar("Transfer di-ACC admin (tidak bisa dibatalkan)")
+        NavHost(
+            navController = tabNavController,
+            startDestination = Screen.Home.route,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(Screen.Home.route) {
+                HomeTab(
+                    modifier = Modifier.fillMaxSize(),
+                    userName = userName,
+                    isAdmin = isAdmin,
+                    studios = studios,
+                    bookings = bookings,
+                    onGoToStudios = { navigateTab(Screen.Studios.route) },
+                    onGoToBookings = { navigateTab(Screen.Bookings.route) }
+                )
+            }
+            composable(Screen.Studios.route) {
+                StudiosTab(
+                    modifier = Modifier.fillMaxSize(),
+                    studios = filteredStudios,
+                    equipments = equipments,
+                    searchQuery = searchQuery,
+                    isAdmin = isAdmin,
+                    onSearchChange = viewModel::onSearchQueryChange,
+                    onOpenBookingDialog = { studio -> studioToBook = studio },
+                    onOpenAddStudio = { showAddStudioDialog = true },
+                    onToggleStudio = viewModel::toggleStudioAvailability,
+                    onDeleteStudio = { id ->
+                        viewModel.deleteStudio(id)
+                        scope.launch { snackbarHostState.showSnackbar("Studio dihapus") }
                     }
-                },
-                onDeleteBooking = { id ->
-                    viewModel.deleteBooking(id)
-                    scope.launch {
-                        snackbarHostState.showSnackbar("Jadwal dihapus oleh admin")
+                )
+            }
+            composable(Screen.Bookings.route) {
+                BookingsTab(
+                    modifier = Modifier.fillMaxSize(),
+                    bookings = bookings,
+                    isAdmin = isAdmin,
+                    onConfirm = { id ->
+                        viewModel.confirmBooking(id)
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Transfer di-ACC admin (tidak bisa dibatalkan)")
+                        }
+                    },
+                    onDeleteBooking = { id ->
+                        viewModel.deleteBooking(id)
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Jadwal dihapus oleh admin")
+                        }
                     }
-                }
-            )
-            else -> ProfileTab(
-                modifier = Modifier.padding(innerPadding),
-                name = viewModel.currentUser.name,
-                email = userEmail,
-                isAdmin = isAdmin,
-                onLogout = {
-                    selectedTab = 0
-                    viewModel.logout()
-                }
-            )
+                )
+            }
+            composable(Screen.Profile.route) {
+                ProfileTab(
+                    modifier = Modifier.fillMaxSize(),
+                    name = userName,
+                    email = userEmail,
+                    isAdmin = isAdmin,
+                    onLogout = onLogout
+                )
+            }
         }
 
         studioToBook?.let { targetStudio ->
@@ -262,7 +356,7 @@ fun StudioSimulationScreen(
                     )
                     result.onSuccess {
                         studioToBook = null
-                        selectedTab = 2
+                        navigateTab(Screen.Bookings.route)
                         scope.launch {
                             snackbarHostState.showSnackbar("Booking tercatat • Menunggu ACC transfer admin")
                         }
@@ -288,6 +382,10 @@ fun StudioSimulationScreen(
             )
         }
     }
+}
+
+private fun todayDateString(): String {
+    return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
 }
 
 private fun normalizeValidDate(rawDate: String): String? {
@@ -613,6 +711,7 @@ private fun WelcomeScreen(
 private fun LoginScreen(
     initialEmail: String,
     onBackToWelcome: () -> Unit,
+    onGoToRegister: () -> Unit,
     onLoginSuccess: (email: String, password: String) -> Result<Unit>
 ) {
     var email by remember { mutableStateOf(initialEmail) }
@@ -704,6 +803,142 @@ private fun LoginScreen(
                 ) {
                     Text("Login")
                 }
+
+                TextButton(
+                    onClick = onGoToRegister,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Belum punya akun? Daftar (Register)")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegisterScreen(
+    onBackToLogin: () -> Unit,
+    onRegisterSuccess: (name: String, email: String, password: String) -> Result<Unit>
+) {
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onBackToLogin) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Kembali ke Login",
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Kembali ke Login")
+            }
+        }
+
+        ElevatedCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Daftar Akun StudioBook",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Buat akun penyewa (USER) untuk memesan slot jadwal studio.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        errorMessage = null
+                    },
+                    label = { Text("Nama Lengkap") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = {
+                        email = it
+                        errorMessage = null
+                    },
+                    label = { Text("Email / Gmail") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        errorMessage = null
+                    },
+                    label = { Text("Password (min. 6 karakter)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = {
+                        confirmPassword = it
+                        errorMessage = null
+                    },
+                    label = { Text("Konfirmasi Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        if (password != confirmPassword) {
+                            errorMessage = "Konfirmasi password tidak cocok!"
+                            return@Button
+                        }
+                        onRegisterSuccess(name, email, password).onFailure {
+                            errorMessage = it.message ?: "Gagal mendaftar"
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Daftar Sekarang")
+                }
             }
         }
     }
@@ -726,7 +961,7 @@ private fun BookingFormDialog(
     val slots = listOf("10:00 - 12:00", "13:00 - 15:00", "16:00 - 18:00", "19:00 - 21:00")
     var bandName by remember { mutableStateOf("") }
     var bookerName by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf("2026-11-25") }
+    var date by remember { mutableStateOf(todayDateString()) }
     var selectedSlot by remember { mutableStateOf<String?>(null) }
     var selectedEquipment by remember { mutableStateOf<Equipment?>(null) }
     var hasTransferred by remember { mutableStateOf(false) }
@@ -744,7 +979,10 @@ private fun BookingFormDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = bandName,
                     onValueChange = {
@@ -772,7 +1010,7 @@ private fun BookingFormDialog(
                         formError = null
                     },
                     label = { Text("Tanggal Main (YYYY-MM-DD) *") },
-                    placeholder = { Text("2026-11-25") },
+                    placeholder = { Text(todayDateString()) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -811,7 +1049,7 @@ private fun BookingFormDialog(
                     onClick = { selectedEquipment = null },
                     label = { Text("Tanpa Alat Tambahan", style = MaterialTheme.typography.labelSmall) }
                 )
-                equipments.take(2).forEach { eq ->
+                equipments.filter { it.isAvailable && it.stock > 0 }.forEach { eq ->
                     FilterChip(
                         selected = selectedEquipment?.id == eq.id,
                         onClick = { selectedEquipment = eq },
@@ -876,7 +1114,7 @@ private fun BookingFormDialog(
                     }
                     val cleanDate = normalizeValidDate(date)
                     if (cleanDate == null) {
-                        formError = "Tanggal wajib diisi dengan format YYYY-MM-DD (misal: 2026-11-25)!"
+                        formError = "Tanggal wajib diisi dengan format YYYY-MM-DD (misal: ${todayDateString()})!"
                         return@Button
                     }
                     val chosenSlot = selectedSlot
