@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,10 +26,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -74,8 +78,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.studiobook.data.model.Band
 import com.example.studiobook.data.model.Booking
 import com.example.studiobook.data.model.Equipment
+import com.example.studiobook.data.model.LocalReceipt
 import com.example.studiobook.data.model.Studio
 import com.example.studiobook.ui.component.EquipmentItemCard
 import com.example.studiobook.ui.component.StatSummaryCard
@@ -96,7 +102,13 @@ fun StudioSimulationScreen(
     val studios by viewModel.studios.collectAsStateWithLifecycle()
     val equipments by viewModel.equipments.collectAsStateWithLifecycle()
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
+    val bands by viewModel.bands.collectAsStateWithLifecycle()
+    val receipts by viewModel.receipts.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val equipmentSearchQuery by viewModel.equipmentSearchQuery.collectAsStateWithLifecycle()
+    val bookingSearchQuery by viewModel.bookingSearchQuery.collectAsStateWithLifecycle()
+    val bandSearchQuery by viewModel.bandSearchQuery.collectAsStateWithLifecycle()
+    val receiptSearchQuery by viewModel.receiptSearchQuery.collectAsStateWithLifecycle()
     val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val userEmail by viewModel.userEmail.collectAsStateWithLifecycle()
@@ -165,7 +177,13 @@ fun StudioSimulationScreen(
                 studios = studios,
                 equipments = equipments,
                 bookings = bookings,
+                bands = bands,
+                receipts = receipts,
                 searchQuery = searchQuery,
+                equipmentSearchQuery = equipmentSearchQuery,
+                bookingSearchQuery = bookingSearchQuery,
+                bandSearchQuery = bandSearchQuery,
+                receiptSearchQuery = receiptSearchQuery,
                 isAdmin = isAdmin,
                 userName = userName,
                 userEmail = userEmail,
@@ -187,7 +205,13 @@ private fun MainAppShell(
     studios: List<Studio>,
     equipments: List<Equipment>,
     bookings: List<Booking>,
+    bands: List<Band>,
+    receipts: List<LocalReceipt>,
     searchQuery: String,
+    equipmentSearchQuery: String,
+    bookingSearchQuery: String,
+    bandSearchQuery: String,
+    receiptSearchQuery: String,
     isAdmin: Boolean,
     userName: String,
     userEmail: String,
@@ -197,11 +221,24 @@ private fun MainAppShell(
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: Screen.Home.route
 
+    // Dialog states untuk CRUDS Studio, Equipment, dan Booking
     var studioToBook by remember { mutableStateOf<Studio?>(null) }
     var showAddStudioDialog by remember { mutableStateOf(false) }
+    var studioToEdit by remember { mutableStateOf<Studio?>(null) }
+    var studioToDelete by remember { mutableStateOf<Studio?>(null) }
+
+    var showAddEquipmentDialog by remember { mutableStateOf(false) }
+    var equipmentToEdit by remember { mutableStateOf<Equipment?>(null) }
+    var equipmentToDelete by remember { mutableStateOf<Equipment?>(null) }
+
+    var bookingToDelete by remember { mutableStateOf<Booking?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    fun showSnack(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -211,10 +248,32 @@ private fun MainAppShell(
     }
 
     val filteredStudios = remember(studios, searchQuery) {
-        if (searchQuery.isBlank()) studios
+        val clean = searchQuery.trim()
+        if (clean.isEmpty()) studios
         else studios.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.facilities.contains(searchQuery, ignoreCase = true)
+            it.name.contains(clean, ignoreCase = true) ||
+                    it.facilities.contains(clean, ignoreCase = true)
+        }
+    }
+
+    val filteredEquipments = remember(equipments, equipmentSearchQuery) {
+        val clean = equipmentSearchQuery.trim()
+        if (clean.isEmpty()) equipments
+        else equipments.filter {
+            it.name.contains(clean, ignoreCase = true) ||
+                    it.category.contains(clean, ignoreCase = true)
+        }
+    }
+
+    val filteredBookings = remember(bookings, bookingSearchQuery) {
+        val clean = bookingSearchQuery.trim()
+        if (clean.isEmpty()) bookings
+        else bookings.filter {
+            it.bandName.contains(clean, ignoreCase = true) ||
+                    it.bookerName.contains(clean, ignoreCase = true) ||
+                    it.studioName.contains(clean, ignoreCase = true) ||
+                    it.date.contains(clean, ignoreCase = true) ||
+                    it.status.contains(clean, ignoreCase = true)
         }
     }
 
@@ -268,7 +327,9 @@ private fun MainAppShell(
                     label = { Text("Jadwal") }
                 )
                 NavigationBarItem(
-                    selected = currentRoute == Screen.Profile.route,
+                    selected = currentRoute == Screen.Profile.route ||
+                            currentRoute == Screen.Bands.route ||
+                            currentRoute == Screen.Receipts.route,
                     onClick = { navigateTab(Screen.Profile.route) },
                     icon = { Icon(Icons.Default.Person, contentDescription = "Profil") },
                     label = { Text("Profil") }
@@ -288,42 +349,102 @@ private fun MainAppShell(
                     isAdmin = isAdmin,
                     studios = studios,
                     bookings = bookings,
+                    bandsCount = bands.size,
+                    receiptsCount = receipts.size,
                     onGoToStudios = { navigateTab(Screen.Studios.route) },
-                    onGoToBookings = { navigateTab(Screen.Bookings.route) }
+                    onGoToBookings = { navigateTab(Screen.Bookings.route) },
+                    onGoToBands = { tabNavController.navigate(Screen.Bands.route) },
+                    onGoToReceipts = { tabNavController.navigate(Screen.Receipts.route) }
                 )
             }
             composable(Screen.Studios.route) {
                 StudiosTab(
                     modifier = Modifier.fillMaxSize(),
                     studios = filteredStudios,
-                    equipments = equipments,
+                    equipments = filteredEquipments,
                     searchQuery = searchQuery,
+                    equipmentSearchQuery = equipmentSearchQuery,
                     isAdmin = isAdmin,
                     onSearchChange = viewModel::onSearchQueryChange,
+                    onEquipmentSearchChange = viewModel::onEquipmentSearchQueryChange,
                     onOpenBookingDialog = { studio -> studioToBook = studio },
                     onOpenAddStudio = { showAddStudioDialog = true },
+                    onEditStudio = { studio -> studioToEdit = studio },
                     onToggleStudio = viewModel::toggleStudioAvailability,
-                    onDeleteStudio = { id ->
-                        viewModel.deleteStudio(id)
-                        scope.launch { snackbarHostState.showSnackbar("Studio dihapus") }
-                    }
+                    onDeleteStudio = { studio -> studioToDelete = studio },
+                    onOpenAddEquipment = { showAddEquipmentDialog = true },
+                    onEditEquipment = { eq -> equipmentToEdit = eq },
+                    onDeleteEquipment = { eq -> equipmentToDelete = eq }
                 )
             }
             composable(Screen.Bookings.route) {
                 BookingsTab(
                     modifier = Modifier.fillMaxSize(),
-                    bookings = bookings,
+                    bookings = filteredBookings,
+                    searchQuery = bookingSearchQuery,
                     isAdmin = isAdmin,
+                    onSearchChange = viewModel::onBookingSearchQueryChange,
                     onConfirm = { id ->
                         viewModel.confirmBooking(id)
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Transfer di-ACC admin (tidak bisa dibatalkan)")
+                        showSnack("Transfer di-ACC admin (tidak bisa dibatalkan)")
+                    },
+                    onDeleteBooking = { booking -> bookingToDelete = booking },
+                    onSaveReceiptLocal = { booking ->
+                        viewModel.saveBookingAsReceipt(booking = booking) { res ->
+                            res.onSuccess {
+                                showSnack("Struk booking tersimpan di Arsip Lokal!")
+                            }.onFailure { err ->
+                                showSnack(err.message ?: "Gagal menyimpan struk lokal")
+                            }
+                        }
+                    }
+                )
+            }
+            composable(Screen.Bands.route) {
+                BandsScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    bands = bands,
+                    searchQuery = bandSearchQuery,
+                    onSearchChange = viewModel::onBandSearchQueryChange,
+                    onBack = { tabNavController.popBackStack() },
+                    onAddBand = viewModel::addBand,
+                    onUpdateBand = viewModel::updateBand,
+                    onDeleteBand = viewModel::deleteBand,
+                    onShowMessage = ::showSnack
+                )
+            }
+            composable(Screen.Receipts.route) {
+                ReceiptsScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    receipts = receipts,
+                    searchQuery = receiptSearchQuery,
+                    onSearchChange = viewModel::onReceiptSearchQueryChange,
+                    onBack = { tabNavController.popBackStack() },
+                    onCreateReceipt = { band, studio, date, slot, total, note, uri ->
+                        viewModel.createManualReceipt(band, studio, date, slot, total, note, uri) { res ->
+                            res.onSuccess {
+                                showSnack("Arsip struk & file lokal tersimpan")
+                            }.onFailure { err ->
+                                showSnack(err.message ?: "Gagal menyimpan arsip lokal")
+                            }
                         }
                     },
-                    onDeleteBooking = { id ->
-                        viewModel.deleteBooking(id)
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Jadwal dihapus oleh admin")
+                    onUpdateNote = { receiptId, newNote ->
+                        viewModel.updateReceiptNote(receiptId, newNote) { res ->
+                            res.onSuccess {
+                                showSnack("Catatan arsip diperbarui")
+                            }.onFailure { err ->
+                                showSnack(err.message ?: "Gagal memperbarui catatan")
+                            }
+                        }
+                    },
+                    onDeleteReceipt = { receiptId ->
+                        viewModel.deleteReceipt(receiptId) { res ->
+                            res.onSuccess {
+                                showSnack("Arsip struk lokal dihapus")
+                            }.onFailure { err ->
+                                showSnack(err.message ?: "Gagal menghapus arsip")
+                            }
                         }
                     }
                 )
@@ -334,17 +455,23 @@ private fun MainAppShell(
                     name = userName,
                     email = userEmail,
                     isAdmin = isAdmin,
+                    bandsCount = bands.size,
+                    receiptsCount = receipts.size,
+                    onOpenBands = { tabNavController.navigate(Screen.Bands.route) },
+                    onOpenReceipts = { tabNavController.navigate(Screen.Receipts.route) },
                     onLogout = onLogout
                 )
             }
         }
 
+        // --- Dialog Booking Studio (dengan pilih cepat Profil Band) ---
         studioToBook?.let { targetStudio ->
             BookingFormDialog(
                 studio = targetStudio,
                 equipments = equipments,
+                bands = bands,
                 onDismiss = { studioToBook = null },
-                onConfirmBooking = { bandName, bookerName, date, slot, duration, selectedEquipment ->
+                onConfirmBooking = { bandId, bandName, bookerName, date, slot, duration, selectedEquipment ->
                     val result = viewModel.createBooking(
                         studio = targetStudio,
                         equipment = selectedEquipment,
@@ -352,32 +479,151 @@ private fun MainAppShell(
                         bookerName = bookerName,
                         date = date,
                         timeSlot = slot,
-                        durationHours = duration
+                        durationHours = duration,
+                        bandId = bandId
                     )
                     result.onSuccess {
                         studioToBook = null
                         navigateTab(Screen.Bookings.route)
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Booking tercatat • Menunggu ACC transfer admin")
-                        }
+                        showSnack("Booking tercatat • Menunggu ACC transfer admin")
                     }.onFailure { error ->
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                error.message ?: "Booking gagal!"
-                            )
-                        }
+                        showSnack(error.message ?: "Booking gagal!")
                     }
                 }
             )
         }
 
+        // --- Dialog Create & Edit Studio (CRUDS 1) ---
         if (showAddStudioDialog) {
-            AddStudioDialog(
+            StudioFormDialog(
+                title = "Tambah Ruang Studio (Admin)",
+                initialStudio = null,
                 onDismiss = { showAddStudioDialog = false },
-                onSave = { name, capacity, price, facilities ->
+                onSave = { name, capacity, price, facilities, _ ->
                     viewModel.addStudio(name, capacity, price, facilities)
-                    showAddStudioDialog = false
-                    scope.launch { snackbarHostState.showSnackbar("Studio baru ditambahkan") }
+                        .onSuccess {
+                            showAddStudioDialog = false
+                            showSnack("Studio baru ditambahkan")
+                        }
+                        .onFailure { err ->
+                            showSnack(err.message ?: "Gagal menambahkan studio")
+                        }
+                }
+            )
+        }
+
+        studioToEdit?.let { target ->
+            StudioFormDialog(
+                title = "Edit Ruang Studio (Admin)",
+                initialStudio = target,
+                onDismiss = { studioToEdit = null },
+                onSave = { name, capacity, price, facilities, isAvailable ->
+                    viewModel.updateStudio(target.id, name, capacity, price, facilities, isAvailable)
+                        .onSuccess {
+                            studioToEdit = null
+                            showSnack("Data studio diperbarui")
+                        }
+                        .onFailure { err ->
+                            showSnack(err.message ?: "Gagal memperbarui studio")
+                        }
+                }
+            )
+        }
+
+        studioToDelete?.let { target ->
+            AlertDialog(
+                onDismissRequest = { studioToDelete = null },
+                title = { Text("Hapus Studio?", fontWeight = FontWeight.Bold) },
+                text = { Text("Ruang studio \"${target.name}\" akan dihapus dari daftar.") },
+                confirmButton = {
+                    Button(onClick = {
+                        viewModel.deleteStudio(target.id)
+                        studioToDelete = null
+                        showSnack("Studio dihapus")
+                    }) {
+                        Text("Hapus")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { studioToDelete = null }) { Text("Batal") }
+                }
+            )
+        }
+
+        // --- Dialog Create, Edit & Delete Equipment (CRUDS 2) ---
+        if (showAddEquipmentDialog) {
+            EquipmentFormDialog(
+                title = "Tambah Alat Musik (Admin)",
+                initialEquipment = null,
+                onDismiss = { showAddEquipmentDialog = false },
+                onSave = { name, category, price, stock ->
+                    viewModel.addEquipment(name, category, price, stock)
+                        .onSuccess {
+                            showAddEquipmentDialog = false
+                            showSnack("Alat musik baru ditambahkan")
+                        }
+                        .onFailure { err ->
+                            showSnack(err.message ?: "Gagal menambahkan alat")
+                        }
+                }
+            )
+        }
+
+        equipmentToEdit?.let { target ->
+            EquipmentFormDialog(
+                title = "Edit Alat Musik (Admin)",
+                initialEquipment = target,
+                onDismiss = { equipmentToEdit = null },
+                onSave = { name, category, price, stock ->
+                    viewModel.updateEquipment(target.id, name, category, price, stock)
+                        .onSuccess {
+                            equipmentToEdit = null
+                            showSnack("Data alat musik diperbarui")
+                        }
+                        .onFailure { err ->
+                            showSnack(err.message ?: "Gagal memperbarui alat")
+                        }
+                }
+            )
+        }
+
+        equipmentToDelete?.let { target ->
+            AlertDialog(
+                onDismissRequest = { equipmentToDelete = null },
+                title = { Text("Hapus Alat Musik?", fontWeight = FontWeight.Bold) },
+                text = { Text("Alat musik \"${target.name}\" akan dihapus dari katalog.") },
+                confirmButton = {
+                    Button(onClick = {
+                        viewModel.deleteEquipment(target.id)
+                        equipmentToDelete = null
+                        showSnack("Alat musik dihapus")
+                    }) {
+                        Text("Hapus")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { equipmentToDelete = null }) { Text("Batal") }
+                }
+            )
+        }
+
+        // --- Konfirmasi Hapus Jadwal Booking oleh Admin ---
+        bookingToDelete?.let { target ->
+            AlertDialog(
+                onDismissRequest = { bookingToDelete = null },
+                title = { Text("Hapus Jadwal Booking?", fontWeight = FontWeight.Bold) },
+                text = { Text("Jadwal \"${target.bandName}\" (${target.date} • ${target.timeSlot}) akan dihapus oleh Admin.") },
+                confirmButton = {
+                    Button(onClick = {
+                        viewModel.deleteBooking(target.id)
+                        bookingToDelete = null
+                        showSnack("Jadwal dihapus oleh admin")
+                    }) {
+                        Text("Hapus")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { bookingToDelete = null }) { Text("Batal") }
                 }
             )
         }
@@ -407,7 +653,8 @@ private fun StudioBookingCard(
     booking: Booking,
     isAdmin: Boolean,
     onConfirm: (String) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: (Booking) -> Unit,
+    onSaveReceiptLocal: (Booking) -> Unit
 ) {
     val isConfirmed = booking.status.equals("Confirmed", ignoreCase = true)
 
@@ -427,7 +674,8 @@ private fun StudioBookingCard(
                 Text(
                     text = booking.studioName,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
@@ -521,11 +769,21 @@ private fun StudioBookingCard(
                     color = MaterialTheme.colorScheme.primary
                 )
 
-                if (isAdmin) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { onSaveReceiptLocal(booking) }) {
+                        Icon(
+                            imageVector = Icons.Default.ReceiptLong,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Simpan Struk")
+                    }
+
+                    if (isAdmin) {
                         if (!isConfirmed) {
                             Button(
                                 onClick = { onConfirm(booking.id) },
@@ -540,7 +798,7 @@ private fun StudioBookingCard(
                                 Text("ACC")
                             }
                         }
-                        IconButton(onClick = { onDelete(booking.id) }) {
+                        IconButton(onClick = { onDelete(booking) }) {
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
                                 contentDescription = "Hapus Jadwal",
@@ -948,8 +1206,10 @@ private fun RegisterScreen(
 private fun BookingFormDialog(
     studio: Studio,
     equipments: List<Equipment>,
+    bands: List<Band>,
     onDismiss: () -> Unit,
     onConfirmBooking: (
+        bandId: String?,
         bandName: String,
         bookerName: String,
         date: String,
@@ -959,6 +1219,7 @@ private fun BookingFormDialog(
     ) -> Unit
 ) {
     val slots = listOf("10:00 - 12:00", "13:00 - 15:00", "16:00 - 18:00", "19:00 - 21:00")
+    var selectedBandId by remember { mutableStateOf<String?>(null) }
     var bandName by remember { mutableStateOf("") }
     var bookerName by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(todayDateString()) }
@@ -983,10 +1244,32 @@ private fun BookingFormDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (bands.isNotEmpty()) {
+                    Text(
+                        text = "Pilih Cepat dari Profil Band (Opsional):",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(bands, key = { it.id }) { band ->
+                            FilterChip(
+                                selected = selectedBandId == band.id,
+                                onClick = {
+                                    selectedBandId = band.id
+                                    bandName = band.bandName
+                                    formError = null
+                                },
+                                label = { Text(band.bandName, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = bandName,
                     onValueChange = {
                         bandName = it
+                        selectedBandId = null
                         formError = null
                     },
                     label = { Text("Nama Band *") },
@@ -1128,6 +1411,7 @@ private fun BookingFormDialog(
                     }
 
                     onConfirmBooking(
+                        selectedBandId,
                         bandName.trim(),
                         bookerName.trim(),
                         cleanDate,
@@ -1149,38 +1433,45 @@ private fun BookingFormDialog(
 }
 
 @Composable
-private fun AddStudioDialog(
+private fun StudioFormDialog(
+    title: String,
+    initialStudio: Studio?,
     onDismiss: () -> Unit,
-    onSave: (name: String, capacity: Int, price: Int, facilities: String) -> Unit
+    onSave: (name: String, capacity: Int, price: Int, facilities: String, isAvailable: Boolean) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var capacityText by remember { mutableStateOf("5") }
-    var priceText by remember { mutableStateOf("75000") }
-    var facilities by remember { mutableStateOf("Drum Set, Amp Gitar & Bass, Mixer") }
+    var name by remember { mutableStateOf(initialStudio?.name ?: "") }
+    var capacityText by remember { mutableStateOf((initialStudio?.capacity ?: 5).toString()) }
+    var priceText by remember { mutableStateOf((initialStudio?.pricePerHour ?: 75000).toString()) }
+    var facilities by remember { mutableStateOf(initialStudio?.facilities ?: "Drum Set, Amp Gitar & Bass, Mixer") }
+    var isAvailable by remember { mutableStateOf(initialStudio?.isAvailable ?: true) }
+    var formError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tambah Ruang Studio (Admin)", fontWeight = FontWeight.Bold) },
+        title = { Text(title, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nama Studio") },
+                    onValueChange = { name = it; formError = null },
+                    label = { Text("Nama Studio *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = capacityText,
-                    onValueChange = { capacityText = it },
-                    label = { Text("Kapasitas (Orang)") },
+                    onValueChange = { capacityText = it; formError = null },
+                    label = { Text("Kapasitas (Orang) *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = priceText,
-                    onValueChange = { priceText = it },
-                    label = { Text("Harga per Jam (Rp)") },
+                    onValueChange = { priceText = it; formError = null },
+                    label = { Text("Harga per Jam (Rp) *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1190,21 +1481,126 @@ private fun AddStudioDialog(
                     label = { Text("Fasilitas") },
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (initialStudio != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Checkbox(checked = isAvailable, onCheckedChange = { isAvailable = it })
+                        Text("Status Studio Tersedia", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (formError != null) {
+                    Text(
+                        text = formError ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    if (name.isNotBlank()) {
-                        onSave(
-                            name,
-                            capacityText.toIntOrNull() ?: 4,
-                            priceText.toIntOrNull() ?: 60000,
-                            facilities
-                        )
+                    val cap = capacityText.toIntOrNull() ?: 0
+                    val prc = priceText.toIntOrNull() ?: -1
+                    if (name.isBlank()) {
+                        formError = "Nama studio wajib diisi!"
+                        return@Button
                     }
+                    if (cap <= 0) {
+                        formError = "Kapasitas minimal 1 orang!"
+                        return@Button
+                    }
+                    if (prc < 0) {
+                        formError = "Harga tidak valid!"
+                        return@Button
+                    }
+                    onSave(name.trim(), cap, prc, facilities.trim(), isAvailable)
                 }
             ) {
+                Text("Simpan")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
+
+@Composable
+private fun EquipmentFormDialog(
+    title: String,
+    initialEquipment: Equipment?,
+    onDismiss: () -> Unit,
+    onSave: (name: String, category: String, price: Int, stock: Int) -> Unit
+) {
+    var name by remember { mutableStateOf(initialEquipment?.name ?: "") }
+    var category by remember { mutableStateOf(initialEquipment?.category ?: "Gitar") }
+    var priceText by remember { mutableStateOf((initialEquipment?.pricePerSession ?: 20000).toString()) }
+    var stockText by remember { mutableStateOf((initialEquipment?.stock ?: 2).toString()) }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; formError = null },
+                    label = { Text("Nama Alat Musik *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = category,
+                    onValueChange = { category = it; formError = null },
+                    label = { Text("Kategori (Gitar, Drum, Vokal...) *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { priceText = it; formError = null },
+                    label = { Text("Tarif per Sesi (Rp) *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = stockText,
+                    onValueChange = { stockText = it; formError = null },
+                    label = { Text("Stok Unit *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (formError != null) {
+                    Text(
+                        text = formError ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val prc = priceText.toIntOrNull() ?: -1
+                val stk = stockText.toIntOrNull() ?: -1
+                if (name.isBlank()) {
+                    formError = "Nama alat wajib diisi!"
+                    return@Button
+                }
+                if (prc < 0) {
+                    formError = "Tarif tidak boleh negatif!"
+                    return@Button
+                }
+                if (stk < 0) {
+                    formError = "Stok tidak boleh negatif!"
+                    return@Button
+                }
+                onSave(name.trim(), category.trim().ifBlank { "Umum" }, prc, stk)
+            }) {
                 Text("Simpan")
             }
         },
@@ -1221,8 +1617,12 @@ private fun HomeTab(
     isAdmin: Boolean,
     studios: List<Studio>,
     bookings: List<Booking>,
+    bandsCount: Int,
+    receiptsCount: Int,
     onGoToStudios: () -> Unit,
-    onGoToBookings: () -> Unit
+    onGoToBookings: () -> Unit,
+    onGoToBands: () -> Unit,
+    onGoToReceipts: () -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -1249,9 +1649,9 @@ private fun HomeTab(
                     )
                     Text(
                         text = if (isAdmin)
-                            "Cek transfer masuk, ACC jadwal band, dan kelola ketersediaan studio."
+                            "Cek transfer masuk, ACC jadwal band, dan kelola ketersediaan studio & alat."
                         else
-                            "Transfer ke admin dulu lalu tunggu ACC, dan pantau jadwal aktif band kamu.",
+                            "Transfer ke admin dulu lalu tunggu ACC, kelola profil band, dan simpan struk lokal.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -1276,6 +1676,28 @@ private fun HomeTab(
                     value = "${bookings.size} Slot",
                     subtitle = "${bookings.count { it.status == "Confirmed" }} ter-ACC",
                     icon = Icons.Default.EventAvailable,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatSummaryCard(
+                    title = "Profil Band",
+                    value = "$bandsCount Band",
+                    subtitle = "Siap pilih booking",
+                    icon = Icons.Default.Groups,
+                    modifier = Modifier.weight(1f)
+                )
+                StatSummaryCard(
+                    title = "Arsip Lokal",
+                    value = "$receiptsCount File",
+                    subtitle = "JSON & Bukti Foto",
+                    icon = Icons.Default.ReceiptLong,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1309,6 +1731,25 @@ private fun HomeTab(
                     ) {
                         Text("Lihat Tracking Slot Jadwal")
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onGoToBands,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Profil Band")
+                        }
+                        OutlinedButton(
+                            onClick = onGoToReceipts,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Arsip Lokal")
+                        }
+                    }
                 }
             }
         }
@@ -1321,12 +1762,18 @@ private fun StudiosTab(
     studios: List<Studio>,
     equipments: List<Equipment>,
     searchQuery: String,
+    equipmentSearchQuery: String,
     isAdmin: Boolean,
     onSearchChange: (String) -> Unit,
+    onEquipmentSearchChange: (String) -> Unit,
     onOpenBookingDialog: (Studio) -> Unit,
     onOpenAddStudio: () -> Unit,
+    onEditStudio: (Studio) -> Unit,
     onToggleStudio: (String) -> Unit,
-    onDeleteStudio: (String) -> Unit
+    onDeleteStudio: (Studio) -> Unit,
+    onOpenAddEquipment: () -> Unit,
+    onEditEquipment: (Equipment) -> Unit,
+    onDeleteEquipment: (Equipment) -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -1378,10 +1825,15 @@ private fun StudiosTab(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        TextButton(onClick = { onEditStudio(studio) }) {
+                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Edit")
+                        }
                         TextButton(onClick = { onToggleStudio(studio.id) }) {
                             Text(if (studio.isAvailable) "Set Perawatan" else "Set Tersedia")
                         }
-                        IconButton(onClick = { onDeleteStudio(studio.id) }) {
+                        IconButton(onClick = { onDeleteStudio(studio) }) {
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
                                 contentDescription = "Hapus Studio",
@@ -1392,16 +1844,48 @@ private fun StudiosTab(
                 }
             }
         }
+
         item {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Sewa Tambahan Alat Musik",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Sewa Tambahan Alat Musik",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                if (isAdmin) {
+                    Button(
+                        onClick = onOpenAddEquipment,
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("Alat")
+                    }
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = equipmentSearchQuery,
+                onValueChange = onEquipmentSearchChange,
+                placeholder = { Text("Cari alat musik atau kategori (gitar, drum...)") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
             )
         }
         items(equipments, key = { it.id }) { equipment ->
-            EquipmentItemCard(equipment = equipment)
+            EquipmentItemCard(
+                equipment = equipment,
+                isAdmin = isAdmin,
+                onEdit = { onEditEquipment(equipment) },
+                onDelete = { onDeleteEquipment(equipment) }
+            )
         }
     }
 }
@@ -1410,9 +1894,12 @@ private fun StudiosTab(
 private fun BookingsTab(
     modifier: Modifier,
     bookings: List<Booking>,
+    searchQuery: String,
     isAdmin: Boolean,
+    onSearchChange: (String) -> Unit,
     onConfirm: (String) -> Unit,
-    onDeleteBooking: (String) -> Unit
+    onDeleteBooking: (Booking) -> Unit,
+    onSaveReceiptLocal: (Booking) -> Unit
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -1433,6 +1920,17 @@ private fun BookingsTab(
                 )
             }
         }
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchChange,
+                placeholder = { Text("Cari band, pemesan, studio, tanggal, atau status...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         if (bookings.isEmpty()) {
             item {
                 ElevatedCard(
@@ -1440,7 +1938,8 @@ private fun BookingsTab(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Text(
-                        text = "Belum ada jadwal aktif saat ini.",
+                        text = if (searchQuery.isBlank()) "Belum ada jadwal aktif saat ini."
+                        else "Jadwal \"$searchQuery\" tidak ditemukan.",
                         modifier = Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1453,7 +1952,8 @@ private fun BookingsTab(
                     booking = booking,
                     isAdmin = isAdmin,
                     onConfirm = onConfirm,
-                    onDelete = onDeleteBooking
+                    onDelete = onDeleteBooking,
+                    onSaveReceiptLocal = onSaveReceiptLocal
                 )
             }
         }
@@ -1466,11 +1966,16 @@ private fun ProfileTab(
     name: String,
     email: String,
     isAdmin: Boolean,
+    bandsCount: Int,
+    receiptsCount: Int,
+    onOpenBands: () -> Unit,
+    onOpenReceipts: () -> Unit,
     onLogout: () -> Unit
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -1522,6 +2027,25 @@ private fun ProfileTab(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
                     )
+                }
+                HorizontalDivider()
+                OutlinedButton(
+                    onClick = onOpenBands,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Kelola Profil Band ($bandsCount)")
+                }
+                OutlinedButton(
+                    onClick = onOpenReceipts,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Arsip Struk & Bukti Lokal ($receiptsCount)")
                 }
                 HorizontalDivider()
                 OutlinedButton(
