@@ -14,7 +14,7 @@ Dokumen Software Requirement Specification (SRS) telah difinalisasi pada versi `
 
 - **Peran Pengguna (`USER` & `ADMIN`):** Pemisahan hak akses dan *role-based UI* untuk penyewa studio (`USER`) dan pengelola studio (`ADMIN`). Registrasi publik membuat akun `USER`, sedangkan akun `ADMIN` dikelola terkontrol dari sisi server/database.
 - **5 Fitur CRUDS Penuh:** (1) Ruang Studio, (2) Alat Musik Tambahan, (3) Booking & Tracking Slot Jadwal, (4) Profil Band, dan (5) Arsip Struk & File Bukti Transfer Lokal (Non-Room).
-- **Booking & Anti-Bentrok Spesifik:** Pengguna memilih studio, tanggal (`YYYY-MM-DD`, kompatibel `minSdk 24+`), slot jam, serta mengisi Nama Band, Nama Pemesan, dan centang konfirmasi transfer. Validasi anti-bentrok memeriksa kombinasi spesifik **`Studio + Tanggal + Jam/Slot`**, sehingga studio berbeda pada jam yang sama tetap dapat dipesan bila slotnya tersedia.
+- **Booking & Anti-Bentrok Spesifik:** Pengguna memilih studio, tanggal (`YYYY-MM-DD`, kompatibel `minSdk 24+`), slot jam, serta mengisi Nama Band (atau pilih cepat dari Profil Band), Nama Pemesan, dan centang konfirmasi transfer. Validasi anti-bentrok memeriksa kombinasi spesifik **`Studio + Tanggal + Jam/Slot`**, sehingga studio berbeda pada jam yang sama tetap dapat dipesan bila slotnya tersedia.
 - **Pembayaran Transfer Non-Refundable:** Pembayaran transfer ke Admin bersifat *non-refundable* (hanya status `Pending` dan `Confirmed`, tanpa tombol pembatalan/refund sepihak dari User).
 - **ACC Transfer Admin & Auto-Purge:** Admin dapat meng-ACC transfer (`Pending -> Confirmed`) dan menghapus jadwal. Jadwal yang sudah melewati batas tanggal dan jam selesai dibersihkan secara otomatis (*auto-purge*).
 
@@ -23,7 +23,7 @@ Dokumen Software Requirement Specification (SRS) telah difinalisasi pada versi `
 - **Bahasa & UI:** Kotlin, Jetpack Compose murni (tanpa XML layout), dan Jetpack Navigation Compose (`Screen.kt` + `NavHost`).
 - **Arsitektur:** MVVM (`StudioViewModel` & `StudioRepository`) dengan pengelolaan *state* reaktif menggunakan `StateFlow` dan Kotlin Coroutines.
 - **Backend & Jaringan:** REST API berbasis HTTP/HTTPS & JSON menggunakan Retrofit, OkHttp, dan Gson (`ApiService.kt`, `RetrofitClient.kt`) dengan autentikasi JWT (*Access Token* & *Refresh Token*).
-- **Database & Penyimpanan Lokal:** Basis data relasional/cloud (MySQL / PostgreSQL / Supabase — 6 tabel) melalui REST API, penyimpanan sesi/token melalui Preferences DataStore (`TokenManager.kt`), serta pengelolaan arsip file lokal perangkat (`LocalFileManager.kt` + Coil) **tanpa Room Database**.
+- **Database & Penyimpanan Lokal:** Basis data relasional/cloud (MySQL / PostgreSQL / Supabase — 6 tabel) melalui REST API, penyimpanan sesi/token melalui Preferences DataStore (`TokenManager.kt`), serta pengelolaan arsip file lokal perangkat (`LocalFileManager.kt` + Photo Picker + Coil) **tanpa Room Database**.
 - **Target Lingkungan:** Android `minSdk 24+` (teruji pada emulator `HP NENEKKU API 37.2`).
 
 ## Struktur Proyek (`com.example.studiobook`)
@@ -33,13 +33,13 @@ Dokumen Software Requirement Specification (SRS) telah difinalisasi pada versi `
     │   ├── local/        # TokenManager.kt (DataStore JWT), LocalFileManager.kt (File Storage Lokal Non-Room)
     │   ├── model/        # StudioModels.kt (User, Studio, Equipment, Band, Booking, LocalReceipt, AuthSession)
     │   ├── remote/       # ApiService.kt, RetrofitClient.kt (Retrofit + OkHttp)
-    │   └── repository/   # StudioRepository.kt (Abstraksi akses data, validasi anti-bentrok & auto-purge)
+    │   └── repository/   # StudioRepository.kt (Abstraksi akses data, 5 CRUDS, validasi anti-bentrok & auto-purge)
     ├── ui/
-    │   ├── component/    # StudioCard.kt (Komponen kartu UI reusable)
+    │   ├── component/    # StudioCard.kt (Komponen kartu UI reusable: Stat, Studio, Equipment, Booking, Badge)
     │   ├── navigation/   # Screen.kt (Rute Navigation Compose)
-    │   ├── screen/       # StudioScreen.kt (NavHost, Welcome, Login, Register, Home, Studios, Bookings, Profile)
+    │   ├── screen/       # StudioScreen.kt, BandsScreen.kt (CRUDS 4), ReceiptsScreen.kt (CRUDS 5 File Lokal + Coil)
     │   └── theme/        # Color.kt, Theme.kt, Type.kt
-    ├── viewmodel/        # StudioViewModel.kt (StateFlow, register/login, booking & manajemen data)
+    ├── viewmodel/        # StudioViewModel.kt (AndroidViewModel, StateFlow, 5 CRUDS & LocalFileManager)
     └── MainActivity.kt   # Entry point aplikasi Jetpack Compose
 
 ## Status Fitur (Sesuai SRS v1.0 & Pedoman PAM 2026)
@@ -48,14 +48,14 @@ Dokumen Software Requirement Specification (SRS) telah difinalisasi pada versi `
 | :-: | :--- | :--- |
 | 1 | Authentication (`Register` & `Login` terpisah, DataStore JWT, Auto-Refresh 401) | 🔄 In Progress (`RegisterScreen`, `LoginScreen`, `TokenManager` selesai; menunggu integrasi API & Refresh 401) |
 | 2 | Authorization (Role-Based UI `USER` & `ADMIN`) | ✅ Berjalan di UI (akan disinkronkan dengan role JWT backend) |
-| 3 | Navigasi & Routing (`Navigation Compose` + `NavHost` + `Screen.kt`) | ✅ Selesai |
+| 3 | Navigasi & Routing (`Navigation Compose` + `NavHost` + `Screen.kt`) | ✅ Selesai (terhubung penuh ke 6 layar utama + 3 layar autentikasi) |
 | 4 | State Management (MVVM `StudioViewModel` + `StateFlow` + `StudioRepository`) | ✅ Selesai |
-| 5 | CRUDS 1 — Manajemen Ruang Studio (`studios`) | 🔄 In Progress (Create, Read, Toggle, Delete, Search jalan; tambah Edit detail & koneksi API) |
-| 6 | CRUDS 2 — Manajemen Alat Musik Tambahan (`equipment`) | 🔄 In Progress (Model & API siap; melengkapi form Create/Update/Delete/Search di UI) |
-| 7 | CRUDS 3 — Manajemen Booking, Anti-Bentrok, ACC & Auto-Purge (`bookings`) | 🔄 In Progress (Form, anti-bentrok, ACC, hapus & auto-purge jalan; tambah Search & koneksi API) |
-| 8 | CRUDS 4 — Manajemen Profil Band (`bands`) | 🔄 In Progress (Model `Band` & kontrak API `/bands` siap; melengkapi layar UI & backend) |
-| 9 | CRUDS 5 — File Storage Lokal (`LocalFileManager.kt`, Non-Room) | 🔄 In Progress (`LocalFileManager` CRUDS JSON + salin gambar selesai; melengkapi layar Arsip & Coil) |
-| 10 | Backend REST API (`0210_API_StudioBook`) + Database 6 Tabel | ⏳ Tahap Selanjutnya |
+| 5 | CRUDS 1 — Manajemen Ruang Studio (`studios`) | ✅ UI & Logika CRUDS Penuh Selesai (Create, Read, Edit Detail/Toggle, Delete, Search; menunggu koneksi API) |
+| 6 | CRUDS 2 — Manajemen Alat Musik Tambahan (`equipment`) | ✅ UI & Logika CRUDS Penuh Selesai (Create, Read, Edit Tarif/Stok/Kategori, Delete, Search; menunggu koneksi API) |
+| 7 | CRUDS 3 — Manajemen Booking, Anti-Bentrok, ACC & Auto-Purge (`bookings`) | ✅ UI & Logika CRUDS Penuh Selesai (Create + pilih cepat Band, Read, ACC Admin, Delete, Search, Auto-Purge; menunggu koneksi API) |
+| 8 | CRUDS 4 — Manajemen Profil Band (`bands`) | ✅ UI & Logika CRUDS Penuh Selesai (`BandsScreen.kt` + integrasi form booking; menunggu koneksi API) |
+| 9 | CRUDS 5 — File Storage Lokal (`LocalFileManager.kt` + `ReceiptsScreen.kt`, Non-Room) | ✅ Selesai Penuh (Simpan & baca `local_receipts.json`, salin foto Photo Picker, preview Coil, Edit catatan, Delete, Search) |
+| 10 | Backend REST API (`0210_API_StudioBook`) + Database 6 Tabel | ⏳ Tahap Selanjutnya (Minggu 4) |
 
 ## Progress Mingguan (Weekly Progress)
 
@@ -70,4 +70,9 @@ Berikut adalah linimasa pengembangan proyek **StudioBook** yang direkonstruksi s
 - **Finalisasi SRS v1.0**: Penyelesaian 32 diagram visual (Arsitektur Sistem, Use Case Diagram dengan Register & Login terpisah, 28 Activity Diagram terpisah per aksi Auth & CRUDS, ERD Notasi Chen, RAT Skema Relasional Fisik), 7 tabel Kamus Data lengkap, dan RTM `REQ-01` s.d. `REQ-22`.
 - **Penyelarasan Model, Kontrak API & DataStore** (`5024135`, `914df8a`, `129a7b5`): Penambahan model `Band` dan `LocalReceipt`, field `Equipment.category` dan detail booking di `StudioModels.kt`, penambahan endpoint CRUDS `/bands` dan `/auth/logout` di `ApiService.kt`, serta penyimpanan `userId` pada `TokenManager.kt`.
 - **Implementasi File Storage Lokal Non-Room** (`fc191b8`): Pembuatan `LocalFileManager.kt` untuk operasi CRUDS arsip struk lokal (`local_receipts.json`) serta penyalinan gambar bukti transfer ke direktori internal `filesDir/receipt_images/` dengan penanganan error dan izin aman tanpa crash.
-- **Migrasi Navigation Compose & Halaman Register** (`c2f3faf`, `c846587`, `b343ff6`): Penambahan rute `Welcome`, `Login`, `Register`, `Bands`, dan `Receipts` di `Screen.kt`, penambahan alur registrasi pengguna dan state `userName` di `StudioViewModel.kt`, serta migrasi penuh navigasi di `StudioScreen.kt` ke `NavHost` + `rememberNavController()` disertai `RegisterScreen`, default tanggal dinamis, dan scroll dialog booking.
+- **Migrasi Navigation Compose, Halaman Register & Dokumentasi** (`c2f3faf`, `c846587`, `b343ff6`, `b88a977`): Penambahan rute `Welcome`, `Login`, `Register`, `Bands`, dan `Receipts` di `Screen.kt`, penambahan alur registrasi pengguna dan state `userName` di `StudioViewModel.kt`, migrasi penuh navigasi di `StudioScreen.kt` ke `NavHost` + `rememberNavController()` disertai `RegisterScreen`, serta pembaruan `README.md` Weekly Progress.
+
+### 📅 Minggu 3 (13 Desember 2026)
+- **Logika 5 Fitur CRUDS & Integrasi File Lokal** (`24c56a3`, `e3ebf36`): Penambahan `updateStudio`, `updateEquipment` dengan kategori/stok, serta operasi CRUDS penuh `Band` di `StudioRepository.kt`; migrasi `StudioViewModel.kt` ke `AndroidViewModel` yang terhubung langsung ke `LocalFileManager` dan seluruh state pencarian 5 fitur CRUDS.
+- **Peningkatan Komponen & 2 Layar CRUDS Baru** (`fd25b76`, `61f99d2`, `b5c3c22`): Peningkatan `EquipmentItemCard` di `StudioCard.kt` dengan kategori, status stok, dan aksi Edit/Hapus Admin; pembuatan `BandsScreen.kt` (CRUDS 4 Profil Band); serta pembuatan `ReceiptsScreen.kt` (CRUDS 5 File Storage Lokal dengan Photo Picker `PickVisualMedia`, pratinjau gambar lokal via Coil `AsyncImage`, dan fallback aman tanpa crash).
+- **Integrasi Penuh 5 CRUDS & Rute `NavHost`** (`3698d73`): Penyambungan rute `Bands` dan `Receipts` ke `NavHost` di `StudioScreen.kt`, penambahan dialog Edit Studio, CRUDS Alat Musik lengkap, Search Booking, tombol `Simpan Struk` lokal pada kartu jadwal, serta chip pilih cepat Profil Band pada `BookingFormDialog`.
