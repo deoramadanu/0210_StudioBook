@@ -4,9 +4,10 @@ StudioBook adalah aplikasi Android berbasis Kotlin dan Jetpack Compose untuk mem
 
 Repository ini digunakan untuk **Project Akhir Mata Kuliah Pengembangan Aplikasi Mobile (PAM) 2026** oleh **Alfilla Deo Ramadanu** (NIM: `20240140210`, Kelas B — Teknologi Informasi, Universitas Muhammadiyah Yogyakarta).
 
-## Dokumen SRS
+## Dokumen SRS & Repository Backend
 
 - [SRS StudioBook (v1.0 Final) — Google Docs](https://docs.google.com/document/d/1cH5uK-r65YppjXJ3IA9fmv4UPfXlLdFj/edit?usp=sharing&ouid=103894771429013311323&rtpof=true&sd=true)
+- [Backend REST API (`0210_API_StudioBook`) — GitHub](https://github.com/deoramadanu/0210_API_StudioBook)
 
 Dokumen Software Requirement Specification (SRS) telah difinalisasi pada versi `v1.0` sesuai template mata kuliah dan Pedoman Project Akhir PAM 2026, mencakup seluruh kebutuhan fungsional (`REQ-01` s.d. `REQ-22`), 32 diagram visual (Arsitektur Sistem, Use Case Diagram dengan Register & Login terpisah, 28 Activity Diagram terpisah per aksi Auth & CRUDS, ERD Notasi Chen 6 entitas, dan RAT Skema Relasional Fisik), 7 tabel Kamus Data lengkap, serta Requirements Traceability Matrix (RTM).
 
@@ -46,16 +47,16 @@ Dokumen Software Requirement Specification (SRS) telah difinalisasi pada versi `
 
 | No | Kategori / Fitur Wajib | Status |
 | :-: | :--- | :--- |
-| 1 | Authentication (`Register` & `Login` terpisah, DataStore JWT, Auto-Refresh 401) | 🔄 In Progress (`RegisterScreen`, `LoginScreen`, `TokenManager` selesai; menunggu integrasi API & Refresh 401) |
-| 2 | Authorization (Role-Based UI `USER` & `ADMIN`) | ✅ Berjalan di UI (akan disinkronkan dengan role JWT backend) |
-| 3 | Navigasi & Routing (`Navigation Compose` + `NavHost` + `Screen.kt`) | ✅ Selesai (terhubung penuh ke 6 layar utama + 3 layar autentikasi) |
-| 4 | State Management (MVVM `StudioViewModel` + `StateFlow` + `StudioRepository`) | ✅ Selesai |
-| 5 | CRUDS 1 — Manajemen Ruang Studio (`studios`) | ✅ UI & Logika CRUDS Penuh Selesai (Create, Read, Edit Detail/Toggle, Delete, Search; menunggu koneksi API) |
-| 6 | CRUDS 2 — Manajemen Alat Musik Tambahan (`equipment`) | ✅ UI & Logika CRUDS Penuh Selesai (Create, Read, Edit Tarif/Stok/Kategori, Delete, Search; menunggu koneksi API) |
-| 7 | CRUDS 3 — Manajemen Booking, Anti-Bentrok, ACC & Auto-Purge (`bookings`) | ✅ UI & Logika CRUDS Penuh Selesai (Create + pilih cepat Band, Read, ACC Admin, Delete, Search, Auto-Purge; menunggu koneksi API) |
-| 8 | CRUDS 4 — Manajemen Profil Band (`bands`) | ✅ UI & Logika CRUDS Penuh Selesai (`BandsScreen.kt` + integrasi form booking; menunggu koneksi API) |
+| 1 | Authentication (`Register` & `Login` terpisah, DataStore JWT, Auto-Refresh 401) | ✅ Selesai Penuh (Terhubung REST API MySQL, JWT Access/Refresh di DataStore, OkHttp 401 `TokenRefreshAuthenticator`, auto-login sesi) |
+| 2 | Authorization (Role-Based UI `USER` & `ADMIN`) | ✅ Selesai Penuh (Sinkron dengan role JWT backend & middleware `requireAdmin`) |
+| 3 | Navigasi & Routing (`Navigation Compose` + `NavHost` + `Screen.kt`) | ✅ Selesai Penuh (6 layar utama + 3 layar autentikasi + redirect otomatis sesi DataStore) |
+| 4 | State Management (MVVM `StudioViewModel` + `StateFlow` + `StudioRepository`) | ✅ Selesai Penuh (Coroutines `Dispatchers.IO` & `viewModelScope` async penuh) |
+| 5 | CRUDS 1 — Manajemen Ruang Studio (`studios`) | ✅ Selesai Penuh (Create, Read, Edit Detail/Toggle, Delete, Search terhubung MySQL) |
+| 6 | CRUDS 2 — Manajemen Alat Musik Tambahan (`equipment`) | ✅ Selesai Penuh (Create, Read, Edit Tarif/Stok/Kategori, Delete, Search terhubung MySQL) |
+| 7 | CRUDS 3 — Manajemen Booking, Anti-Bentrok, ACC & Auto-Purge (`bookings`) | ✅ Selesai Penuh (Create + pilih cepat Band, anti-bentrok 409, ACC Admin, Delete, Search, Auto-Purge server) |
+| 8 | CRUDS 4 — Manajemen Profil Band (`bands`) | ✅ Selesai Penuh (`BandsScreen.kt` + integrasi form booking terhubung MySQL) |
 | 9 | CRUDS 5 — File Storage Lokal (`LocalFileManager.kt` + `ReceiptsScreen.kt`, Non-Room) | ✅ Selesai Penuh (Simpan & baca `local_receipts.json`, salin foto Photo Picker, preview Coil, Edit catatan, Delete, Search) |
-| 10 | Backend REST API (`0210_API_StudioBook`) + Database 6 Tabel | ⏳ Tahap Selanjutnya (Minggu 4) |
+| 10 | Backend REST API (`0210_API_StudioBook`) + Database 6 Tabel | ✅ Selesai Penuh (Node.js Express + MySQL XAMPP 6 tabel + JWT + Seed di repo `0210_API_StudioBook`) |
 
 ## Progress Mingguan (Weekly Progress)
 
@@ -75,4 +76,10 @@ Berikut adalah linimasa pengembangan proyek **StudioBook** yang direkonstruksi s
 ### 📅 Minggu 3 (13 Desember 2026)
 - **Logika 5 Fitur CRUDS & Integrasi File Lokal** (`24c56a3`, `e3ebf36`): Penambahan `updateStudio`, `updateEquipment` dengan kategori/stok, serta operasi CRUDS penuh `Band` di `StudioRepository.kt`; migrasi `StudioViewModel.kt` ke `AndroidViewModel` yang terhubung langsung ke `LocalFileManager` dan seluruh state pencarian 5 fitur CRUDS.
 - **Peningkatan Komponen & 2 Layar CRUDS Baru** (`fd25b76`, `61f99d2`, `b5c3c22`): Peningkatan `EquipmentItemCard` di `StudioCard.kt` dengan kategori, status stok, dan aksi Edit/Hapus Admin; pembuatan `BandsScreen.kt` (CRUDS 4 Profil Band); serta pembuatan `ReceiptsScreen.kt` (CRUDS 5 File Storage Lokal dengan Photo Picker `PickVisualMedia`, pratinjau gambar lokal via Coil `AsyncImage`, dan fallback aman tanpa crash).
-- **Integrasi Penuh 5 CRUDS & Rute `NavHost`** (`3698d73`): Penyambungan rute `Bands` dan `Receipts` ke `NavHost` di `StudioScreen.kt`, penambahan dialog Edit Studio, CRUDS Alat Musik lengkap, Search Booking, tombol `Simpan Struk` lokal pada kartu jadwal, serta chip pilih cepat Profil Band pada `BookingFormDialog`.
+- **Integrasi Penuh 5 CRUDS & Rute `NavHost`** (`3698d73`, `0347a2e`): Penyambungan rute `Bands` dan `Receipts` ke `NavHost` di `StudioScreen.kt`, penambahan dialog Edit Studio, CRUDS Alat Musik lengkap, Search Booking, tombol `Simpan Struk` lokal pada kartu jadwal, chip pilih cepat Profil Band pada `BookingFormDialog`, serta pembaruan `README.md` Minggu 3.
+
+### 📅 Minggu 4 (20 Desember 2026)
+- **Pembangunan Backend REST API & Database MySQL 6 Tabel (`0210_API_StudioBook`)**: Penyelesaian repository backend Node.js Express + MySQL (XAMPP) sesuai Kamus Data & RAT SRS v1.0 lengkap dengan JWT Access/Refresh Token Rotation, seed akun Admin/User, anti-bentrok composite unique key (`409 Conflict`), dan server-side Auto-Purge.
+- **Konfigurasi HTTP Lokal & Auto-Refresh Token JWT 401** (`f5b5d5c`, `5a86830`): Penambahan `android:usesCleartextTraffic="true"` pada `AndroidManifest.xml`, pengaturan `BASE_URL` emulator (`http://10.0.2.2:3000/api/`), serta implementasi OkHttp `TokenRefreshAuthenticator` pada `RetrofitClient.kt` untuk rotasi otomatis token saat HTTP `401 Unauthorized`.
+- **Integrasi Penuh REST API & Sesi DataStore di Repository & ViewModel** (`abbcd46`, `bf787cd`): Migrasi `StudioRepository.kt` dari data simulasi ke panggilan Retrofit nyata (`Dispatchers.IO`) untuk Auth dan 4 CRUDS server + parser pesan error JSON; pembaruan `StudioViewModel.kt` untuk pemulihan sesi otomatis DataStore (`restoreSession`) dan callback async non-blocking.
+- **Adaptasi UI Async, Indikator Loading & Auto-Login** (`2b189c6`, `e1e33ff`): Penyesuaian callback async pada `BandsScreen.kt` dan `StudioScreen.kt`, penambahan status tombol loading pada Login/Register, serta `LaunchedEffect(isLoggedIn)` untuk navigasi otomatis saat sesi DataStore dipulihkan atau kedaluwarsa.
