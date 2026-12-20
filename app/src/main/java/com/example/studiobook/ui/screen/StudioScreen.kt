@@ -110,10 +110,28 @@ fun StudioSimulationScreen(
     val bandSearchQuery by viewModel.bandSearchQuery.collectAsStateWithLifecycle()
     val receiptSearchQuery by viewModel.receiptSearchQuery.collectAsStateWithLifecycle()
     val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
+    val isLoggedIn by viewModel.isLoggedIn.collectAsStateWithLifecycle()
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     val userEmail by viewModel.userEmail.collectAsStateWithLifecycle()
 
     val rootNavController = rememberNavController()
+
+    // Otomatis pindah ke Home saat login/sesi DataStore dipulihkan, atau kembali ke Login saat logout/401
+    LaunchedEffect(isLoggedIn) {
+        val currentDest = rootNavController.currentDestination?.route
+        if (isLoggedIn && currentDest != Screen.Home.route) {
+            rootNavController.navigate(Screen.Home.route) {
+                popUpTo(rootNavController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        } else if (!isLoggedIn && currentDest == Screen.Home.route) {
+            rootNavController.navigate(Screen.Login.route) {
+                popUpTo(rootNavController.graph.id) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     NavHost(
         navController = rootNavController,
@@ -134,21 +152,20 @@ fun StudioSimulationScreen(
             Surface(modifier = Modifier.fillMaxSize()) {
                 LoginScreen(
                     initialEmail = userEmail,
+                    isLoading = isLoading,
                     onBackToWelcome = {
                         viewModel.backToWelcome()
-                        rootNavController.popBackStack()
+                        if (!rootNavController.popBackStack()) {
+                            rootNavController.navigate(Screen.Welcome.route) {
+                                launchSingleTop = true
+                            }
+                        }
                     },
                     onGoToRegister = {
                         rootNavController.navigate(Screen.Register.route)
                     },
-                    onLoginSuccess = { inputEmail, inputPass ->
-                        val res = viewModel.login(inputEmail, inputPass)
-                        if (res.isSuccess) {
-                            rootNavController.navigate(Screen.Home.route) {
-                                popUpTo(Screen.Welcome.route) { inclusive = true }
-                            }
-                        }
-                        res
+                    onLoginSubmit = { inputEmail, inputPass, onResult ->
+                        viewModel.login(inputEmail, inputPass, onResult)
                     }
                 )
             }
@@ -157,15 +174,10 @@ fun StudioSimulationScreen(
         composable(Screen.Register.route) {
             Surface(modifier = Modifier.fillMaxSize()) {
                 RegisterScreen(
+                    isLoading = isLoading,
                     onBackToLogin = { rootNavController.popBackStack() },
-                    onRegisterSuccess = { inputName, inputEmail, inputPass ->
-                        val res = viewModel.register(inputName, inputEmail, inputPass)
-                        if (res.isSuccess) {
-                            rootNavController.navigate(Screen.Home.route) {
-                                popUpTo(Screen.Welcome.route) { inclusive = true }
-                            }
-                        }
-                        res
+                    onRegisterSubmit = { inputName, inputEmail, inputPass, onResult ->
+                        viewModel.register(inputName, inputEmail, inputPass, onResult)
                     }
                 )
             }
@@ -190,7 +202,8 @@ fun StudioSimulationScreen(
                 onLogout = {
                     viewModel.logout()
                     rootNavController.navigate(Screen.Login.route) {
-                        popUpTo(Screen.Home.route) { inclusive = true }
+                        popUpTo(rootNavController.graph.id) { inclusive = true }
+                        launchSingleTop = true
                     }
                 }
             )
@@ -370,7 +383,13 @@ private fun MainAppShell(
                     onOpenBookingDialog = { studio -> studioToBook = studio },
                     onOpenAddStudio = { showAddStudioDialog = true },
                     onEditStudio = { studio -> studioToEdit = studio },
-                    onToggleStudio = viewModel::toggleStudioAvailability,
+                    onToggleStudio = { id ->
+                        viewModel.toggleStudioAvailability(id) { res ->
+                            res.onFailure { err ->
+                                showSnack(err.message ?: "Gagal mengubah status studio")
+                            }
+                        }
+                    },
                     onDeleteStudio = { studio -> studioToDelete = studio },
                     onOpenAddEquipment = { showAddEquipmentDialog = true },
                     onEditEquipment = { eq -> equipmentToEdit = eq },
@@ -385,8 +404,13 @@ private fun MainAppShell(
                     isAdmin = isAdmin,
                     onSearchChange = viewModel::onBookingSearchQueryChange,
                     onConfirm = { id ->
-                        viewModel.confirmBooking(id)
-                        showSnack("Transfer di-ACC admin (tidak bisa dibatalkan)")
+                        viewModel.confirmBooking(id) { res ->
+                            res.onSuccess {
+                                showSnack("Transfer di-ACC admin (tidak bisa dibatalkan)")
+                            }.onFailure { err ->
+                                showSnack(err.message ?: "Gagal ACC transfer")
+                            }
+                        }
                     },
                     onDeleteBooking = { booking -> bookingToDelete = booking },
                     onSaveReceiptLocal = { booking ->
@@ -472,7 +496,7 @@ private fun MainAppShell(
                 bands = bands,
                 onDismiss = { studioToBook = null },
                 onConfirmBooking = { bandId, bandName, bookerName, date, slot, duration, selectedEquipment ->
-                    val result = viewModel.createBooking(
+                    viewModel.createBooking(
                         studio = targetStudio,
                         equipment = selectedEquipment,
                         bandName = bandName,
@@ -481,13 +505,14 @@ private fun MainAppShell(
                         timeSlot = slot,
                         durationHours = duration,
                         bandId = bandId
-                    )
-                    result.onSuccess {
-                        studioToBook = null
-                        navigateTab(Screen.Bookings.route)
-                        showSnack("Booking tercatat • Menunggu ACC transfer admin")
-                    }.onFailure { error ->
-                        showSnack(error.message ?: "Booking gagal!")
+                    ) { result ->
+                        result.onSuccess {
+                            studioToBook = null
+                            navigateTab(Screen.Bookings.route)
+                            showSnack("Booking tercatat di MySQL • Menunggu ACC transfer admin")
+                        }.onFailure { error ->
+                            showSnack(error.message ?: "Booking gagal!")
+                        }
                     }
                 }
             )
@@ -500,14 +525,14 @@ private fun MainAppShell(
                 initialStudio = null,
                 onDismiss = { showAddStudioDialog = false },
                 onSave = { name, capacity, price, facilities, _ ->
-                    viewModel.addStudio(name, capacity, price, facilities)
-                        .onSuccess {
+                    viewModel.addStudio(name, capacity, price, facilities) { res ->
+                        res.onSuccess {
                             showAddStudioDialog = false
                             showSnack("Studio baru ditambahkan")
-                        }
-                        .onFailure { err ->
+                        }.onFailure { err ->
                             showSnack(err.message ?: "Gagal menambahkan studio")
                         }
+                    }
                 }
             )
         }
@@ -518,14 +543,14 @@ private fun MainAppShell(
                 initialStudio = target,
                 onDismiss = { studioToEdit = null },
                 onSave = { name, capacity, price, facilities, isAvailable ->
-                    viewModel.updateStudio(target.id, name, capacity, price, facilities, isAvailable)
-                        .onSuccess {
+                    viewModel.updateStudio(target.id, name, capacity, price, facilities, isAvailable) { res ->
+                        res.onSuccess {
                             studioToEdit = null
                             showSnack("Data studio diperbarui")
-                        }
-                        .onFailure { err ->
+                        }.onFailure { err ->
                             showSnack(err.message ?: "Gagal memperbarui studio")
                         }
+                    }
                 }
             )
         }
@@ -537,9 +562,14 @@ private fun MainAppShell(
                 text = { Text("Ruang studio \"${target.name}\" akan dihapus dari daftar.") },
                 confirmButton = {
                     Button(onClick = {
-                        viewModel.deleteStudio(target.id)
-                        studioToDelete = null
-                        showSnack("Studio dihapus")
+                        viewModel.deleteStudio(target.id) { res ->
+                            studioToDelete = null
+                            res.onSuccess {
+                                showSnack("Studio dihapus")
+                            }.onFailure { err ->
+                                showSnack(err.message ?: "Gagal menghapus studio")
+                            }
+                        }
                     }) {
                         Text("Hapus")
                     }
@@ -557,14 +587,14 @@ private fun MainAppShell(
                 initialEquipment = null,
                 onDismiss = { showAddEquipmentDialog = false },
                 onSave = { name, category, price, stock ->
-                    viewModel.addEquipment(name, category, price, stock)
-                        .onSuccess {
+                    viewModel.addEquipment(name, category, price, stock) { res ->
+                        res.onSuccess {
                             showAddEquipmentDialog = false
                             showSnack("Alat musik baru ditambahkan")
-                        }
-                        .onFailure { err ->
+                        }.onFailure { err ->
                             showSnack(err.message ?: "Gagal menambahkan alat")
                         }
+                    }
                 }
             )
         }
@@ -575,14 +605,14 @@ private fun MainAppShell(
                 initialEquipment = target,
                 onDismiss = { equipmentToEdit = null },
                 onSave = { name, category, price, stock ->
-                    viewModel.updateEquipment(target.id, name, category, price, stock)
-                        .onSuccess {
+                    viewModel.updateEquipment(target.id, name, category, price, stock) { res ->
+                        res.onSuccess {
                             equipmentToEdit = null
                             showSnack("Data alat musik diperbarui")
-                        }
-                        .onFailure { err ->
+                        }.onFailure { err ->
                             showSnack(err.message ?: "Gagal memperbarui alat")
                         }
+                    }
                 }
             )
         }
@@ -594,9 +624,14 @@ private fun MainAppShell(
                 text = { Text("Alat musik \"${target.name}\" akan dihapus dari katalog.") },
                 confirmButton = {
                     Button(onClick = {
-                        viewModel.deleteEquipment(target.id)
-                        equipmentToDelete = null
-                        showSnack("Alat musik dihapus")
+                        viewModel.deleteEquipment(target.id) { res ->
+                            equipmentToDelete = null
+                            res.onSuccess {
+                                showSnack("Alat musik dihapus")
+                            }.onFailure { err ->
+                                showSnack(err.message ?: "Gagal menghapus alat")
+                            }
+                        }
                     }) {
                         Text("Hapus")
                     }
@@ -615,9 +650,14 @@ private fun MainAppShell(
                 text = { Text("Jadwal \"${target.bandName}\" (${target.date} • ${target.timeSlot}) akan dihapus oleh Admin.") },
                 confirmButton = {
                     Button(onClick = {
-                        viewModel.deleteBooking(target.id)
-                        bookingToDelete = null
-                        showSnack("Jadwal dihapus oleh admin")
+                        viewModel.deleteBooking(target.id) { res ->
+                            bookingToDelete = null
+                            res.onSuccess {
+                                showSnack("Jadwal dihapus oleh admin")
+                            }.onFailure { err ->
+                                showSnack(err.message ?: "Gagal menghapus jadwal")
+                            }
+                        }
                     }) {
                         Text("Hapus")
                     }
@@ -968,9 +1008,10 @@ private fun WelcomeScreen(
 @Composable
 private fun LoginScreen(
     initialEmail: String,
+    isLoading: Boolean,
     onBackToWelcome: () -> Unit,
     onGoToRegister: () -> Unit,
-    onLoginSuccess: (email: String, password: String) -> Result<Unit>
+    onLoginSubmit: (email: String, password: String, onResult: (Result<Unit>) -> Unit) -> Unit
 ) {
     var email by remember { mutableStateOf(initialEmail) }
     var password by remember { mutableStateOf("") }
@@ -1052,14 +1093,18 @@ private fun LoginScreen(
 
                 Button(
                     onClick = {
-                        onLoginSuccess(email, password).onFailure {
-                            errorMessage = it.message ?: "Gagal login"
+                        errorMessage = null
+                        onLoginSubmit(email, password) { res ->
+                            res.onFailure {
+                                errorMessage = it.message ?: "Gagal login"
+                            }
                         }
                     },
+                    enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Login")
+                    Text(if (isLoading) "Menghubungkan ke Server..." else "Login")
                 }
 
                 TextButton(
@@ -1075,8 +1120,9 @@ private fun LoginScreen(
 
 @Composable
 private fun RegisterScreen(
+    isLoading: Boolean,
     onBackToLogin: () -> Unit,
-    onRegisterSuccess: (name: String, email: String, password: String) -> Result<Unit>
+    onRegisterSubmit: (name: String, email: String, password: String, onResult: (Result<Unit>) -> Unit) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -1188,14 +1234,18 @@ private fun RegisterScreen(
                             errorMessage = "Konfirmasi password tidak cocok!"
                             return@Button
                         }
-                        onRegisterSuccess(name, email, password).onFailure {
-                            errorMessage = it.message ?: "Gagal mendaftar"
+                        errorMessage = null
+                        onRegisterSubmit(name, email, password) { res ->
+                            res.onFailure {
+                                errorMessage = it.message ?: "Gagal mendaftar"
+                            }
                         }
                     },
+                    enabled = !isLoading,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Daftar Sekarang")
+                    Text(if (isLoading) "Mendaftarkan Akun..." else "Daftar Sekarang")
                 }
             }
         }
