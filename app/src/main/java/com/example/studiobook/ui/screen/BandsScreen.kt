@@ -50,9 +50,9 @@ fun BandsScreen(
     searchQuery: String,
     onSearchChange: (String) -> Unit,
     onBack: () -> Unit,
-    onAddBand: (bandName: String, genre: String, memberCount: Int, contactPhone: String) -> Result<Band>,
-    onUpdateBand: (bandId: String, bandName: String, genre: String, memberCount: Int, contactPhone: String) -> Result<Band>,
-    onDeleteBand: (String) -> Unit,
+    onAddBand: (bandName: String, genre: String, memberCount: Int, contactPhone: String, onResult: (Result<Band>) -> Unit) -> Unit,
+    onUpdateBand: (bandId: String, bandName: String, genre: String, memberCount: Int, contactPhone: String, onResult: (Result<Band>) -> Unit) -> Unit,
+    onDeleteBand: (bandId: String, onResult: (Result<Unit>) -> Unit) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -248,14 +248,14 @@ fun BandsScreen(
             initialBand = null,
             onDismiss = { showCreateDialog = false },
             onSave = { name, genre, members, phone ->
-                onAddBand(name, genre, members, phone)
-                    .onSuccess {
+                onAddBand(name, genre, members, phone) { res ->
+                    res.onSuccess {
                         showCreateDialog = false
                         onShowMessage("Profil band \"${it.bandName}\" ditambahkan")
-                    }
-                    .onFailure { err ->
+                    }.onFailure { err ->
                         onShowMessage(err.message ?: "Gagal menambahkan band")
                     }
+                }
             }
         )
     }
@@ -266,14 +266,14 @@ fun BandsScreen(
             initialBand = target,
             onDismiss = { bandToEdit = null },
             onSave = { name, genre, members, phone ->
-                onUpdateBand(target.id, name, genre, members, phone)
-                    .onSuccess {
+                onUpdateBand(target.id, name, genre, members, phone) { res ->
+                    res.onSuccess {
                         bandToEdit = null
                         onShowMessage("Profil band \"${it.bandName}\" diperbarui")
-                    }
-                    .onFailure { err ->
+                    }.onFailure { err ->
                         onShowMessage(err.message ?: "Gagal memperbarui band")
                     }
+                }
             }
         )
     }
@@ -285,9 +285,15 @@ fun BandsScreen(
             text = { Text("Profil band \"${target.bandName}\" akan dihapus dari daftar.") },
             confirmButton = {
                 Button(onClick = {
-                    onDeleteBand(target.id)
-                    bandToDelete = null
-                    onShowMessage("Profil band dihapus")
+                    onDeleteBand(target.id) { res ->
+                        res.onSuccess {
+                            bandToDelete = null
+                            onShowMessage("Profil band dihapus")
+                        }.onFailure { err ->
+                            bandToDelete = null
+                            onShowMessage(err.message ?: "Gagal menghapus profil band")
+                        }
+                    }
                 }) {
                     Text("Hapus")
                 }
