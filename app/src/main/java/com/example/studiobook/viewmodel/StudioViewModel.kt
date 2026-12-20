@@ -5,11 +5,13 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.studiobook.data.local.LocalFileManager
+import com.example.studiobook.data.local.TokenManager
 import com.example.studiobook.data.model.Band
 import com.example.studiobook.data.model.Booking
 import com.example.studiobook.data.model.Equipment
 import com.example.studiobook.data.model.LocalReceipt
 import com.example.studiobook.data.model.Studio
+import com.example.studiobook.data.remote.RetrofitClient
 import com.example.studiobook.data.repository.StudioRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,14 +22,20 @@ class StudioViewModel(
     application: Application
 ) : AndroidViewModel(application) {
 
-    private val repository: StudioRepository = StudioRepository.getInstance()
-    private val localFileManager: LocalFileManager = LocalFileManager(application.applicationContext)
+    private val tokenManager = TokenManager(application.applicationContext)
+    private val localFileManager = LocalFileManager(application.applicationContext)
+    private val apiService = RetrofitClient.createApiService(tokenManager) {
+        // Callback otomatis saat refresh token gagal/expired (HTTP 401)
+        _isLoggedIn.value = false
+        _isAdmin.value = false
+        _hasSeenWelcome.value = true
+    }
+    private val repository = StudioRepository(apiService, tokenManager)
 
     val studios: StateFlow<List<Studio>> = repository.studios
     val equipments: StateFlow<List<Equipment>> = repository.equipments
     val bookings: StateFlow<List<Booking>> = repository.bookings
     val bands: StateFlow<List<Band>> = repository.bands
-    val currentUser = repository.demoUser
 
     // Search queries untuk 5 fitur CRUDS
     private val _searchQuery = MutableStateFlow("")
@@ -45,7 +53,7 @@ class StudioViewModel(
     private val _receiptSearchQuery = MutableStateFlow("")
     val receiptSearchQuery: StateFlow<String> = _receiptSearchQuery.asStateFlow()
 
-    // StateFile Lokal (CRUDS 5 - Non-Room)
+    // State File Lokal (CRUDS 5 - Non-Room)
     private val _receipts = MutableStateFlow<List<LocalReceipt>>(emptyList())
     val receipts: StateFlow<List<LocalReceipt>> = _receipts.asStateFlow()
 
@@ -58,25 +66,35 @@ class StudioViewModel(
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
 
-    private val _userName = MutableStateFlow(repository.demoUser.name)
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _userName = MutableStateFlow("")
     val userName: StateFlow<String> = _userName.asStateFlow()
 
-    private val _userEmail = MutableStateFlow(repository.demoUser.email)
+    private val _userEmail = MutableStateFlow("alfilla@studiobook.id")
     val userEmail: StateFlow<String> = _userEmail.asStateFlow()
 
-    private val adminCredentials = mapOf(
-        "admin@studiobook.id" to "admindeo2026",
-        "admin.studiobook@gmail.com" to "admindeo2026"
-    )
-
-    // Akun user lokal sementara sebelum backend API tersambung
-    private val registeredUsers = mutableMapOf(
-        repository.demoUser.email.lowercase() to Pair(repository.demoUser.name, "user123")
-    )
-
     init {
-        refreshAndPurgeExpiredBookings()
         reloadReceipts()
+        restoreSavedSession()
+    }
+
+    private fun restoreSavedSession() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            repository.restoreSession()
+                .onSuccess { user ->
+                    if (user != null) {
+                        _userName.value = user.name
+                        _userEmail.value = user.email
+                        _isAdmin.value = user.role.equals("ADMIN", ignoreCase = true)
+                        _hasSeenWelcome.value = true
+                        _isLoggedIn.value = true
+                    }
+                }
+            _isLoading.value = false
+        }
     }
 
     fun continueFromWelcome() {
@@ -87,66 +105,59 @@ class StudioViewModel(
         _hasSeenWelcome.value = false
     }
 
-    fun register(name: String, email: String, password: String): Result<Unit> {
-        val cleanName = name.trim()
-        val cleanEmail = email.trim().lowercase()
-        if (cleanName.isBlank() || cleanEmail.isBlank() || password.isBlank()) {
-            return Result.failure(IllegalArgumentException("Nama, email, dan password wajib diisi!"))
+    // --- AUTH (Register & Login ke MySQL REST API + Simpan JWT di DataStore) ---
+    fun register(
+        name: String,
+        email: String,
+        password: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            val res = repository.register(name, email, password)
+            _isLoading.value = false
+            res.onSuccess { user ->
+                _userName.value = user.name
+                _userEmail.value = user.email
+                _isAdmin.value = user.role.equals("ADMIN", ignoreCase = true)
+                _hasSeenWelcome.value = true
+                _isLoggedIn.value = true
+                onResult(Result.success(Unit))
+            }.onFailure { err ->
+                onResult(Result.failure(err))
+            }
         }
-        if (!cleanEmail.contains("@") || !cleanEmail.contains(".")) {
-            return Result.failure(IllegalArgumentException("Format email tidak valid!"))
-        }
-        if (password.length < 6) {
-            return Result.failure(IllegalArgumentException("Password minimal 6 karakter!"))
-        }
-        if (adminCredentials.containsKey(cleanEmail) || registeredUsers.containsKey(cleanEmail)) {
-            return Result.failure(IllegalStateException("Email sudah terdaftar! Silakan login."))
-        }
-
-        registeredUsers[cleanEmail] = Pair(cleanName, password)
-        _userName.value = cleanName
-        _userEmail.value = email.trim()
-        _isAdmin.value = false
-        _isLoggedIn.value = true
-        refreshAndPurgeExpiredBookings()
-        return Result.success(Unit)
     }
 
-    fun login(email: String, password: String): Result<Unit> {
-        val cleanEmail = email.trim().lowercase()
-        if (cleanEmail.isBlank() || password.isBlank()) {
-            return Result.failure(IllegalArgumentException("Email dan password wajib diisi!"))
-        }
-
-        val expectedAdminPassword = adminCredentials[cleanEmail]
-        if (expectedAdminPassword != null) {
-            if (password != expectedAdminPassword) {
-                return Result.failure(IllegalArgumentException("Password akun admin salah!"))
+    fun login(
+        email: String,
+        password: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            val res = repository.login(email, password)
+            _isLoading.value = false
+            res.onSuccess { user ->
+                _userName.value = user.name
+                _userEmail.value = user.email
+                _isAdmin.value = user.role.equals("ADMIN", ignoreCase = true)
+                _hasSeenWelcome.value = true
+                _isLoggedIn.value = true
+                onResult(Result.success(Unit))
+            }.onFailure { err ->
+                onResult(Result.failure(err))
             }
-            _userName.value = "Admin StudioBook"
-            _userEmail.value = email.trim()
-            _isAdmin.value = true
-            _isLoggedIn.value = true
-            refreshAndPurgeExpiredBookings()
-            return Result.success(Unit)
         }
-
-        val existingUser = registeredUsers[cleanEmail]
-        if (existingUser != null && existingUser.second != password) {
-            return Result.failure(IllegalArgumentException("Password akun salah!"))
-        }
-
-        _userName.value = existingUser?.first ?: email.substringBefore("@").ifBlank { repository.demoUser.name }
-        _userEmail.value = email.trim()
-        _isAdmin.value = false
-        _isLoggedIn.value = true
-        refreshAndPurgeExpiredBookings()
-        return Result.success(Unit)
     }
 
     fun logout() {
-        _isLoggedIn.value = false
-        _isAdmin.value = false
+        viewModelScope.launch {
+            repository.logout()
+            _isLoggedIn.value = false
+            _isAdmin.value = false
+            _userName.value = ""
+        }
     }
 
     // --- Search handlers ---
@@ -171,12 +182,30 @@ class StudioViewModel(
     }
 
     fun refreshAndPurgeExpiredBookings() {
-        repository.purgeExpiredBookings()
+        if (!_isLoggedIn.value) return
+        viewModelScope.launch {
+            repository.refreshBookings()
+        }
+    }
+
+    fun refreshAllData() {
+        if (!_isLoggedIn.value) return
+        viewModelScope.launch {
+            repository.refreshAllData()
+        }
     }
 
     // --- CRUDS 1: STUDIOS ---
-    fun addStudio(name: String, capacity: Int, pricePerHour: Int, facilities: String): Result<Studio> {
-        return repository.addStudio(name, capacity, pricePerHour, facilities)
+    fun addStudio(
+        name: String,
+        capacity: Int,
+        pricePerHour: Int,
+        facilities: String,
+        onResult: (Result<Studio>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.addStudio(name, capacity, pricePerHour, facilities))
+        }
     }
 
     fun updateStudio(
@@ -185,17 +214,31 @@ class StudioViewModel(
         capacity: Int,
         pricePerHour: Int,
         facilities: String,
-        isAvailable: Boolean
-    ): Result<Studio> {
-        return repository.updateStudio(studioId, name, capacity, pricePerHour, facilities, isAvailable)
+        isAvailable: Boolean,
+        onResult: (Result<Studio>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.updateStudio(studioId, name, capacity, pricePerHour, facilities, isAvailable))
+        }
     }
 
-    fun toggleStudioAvailability(studioId: String) {
-        repository.toggleStudioAvailability(studioId)
+    fun toggleStudioAvailability(
+        studioId: String,
+        onResult: ((Result<Studio>) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val res = repository.toggleStudioAvailability(studioId)
+            onResult?.invoke(res)
+        }
     }
 
-    fun deleteStudio(studioId: String) {
-        repository.deleteStudio(studioId)
+    fun deleteStudio(
+        studioId: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.deleteStudio(studioId))
+        }
     }
 
     // --- CRUDS 2: EQUIPMENT ---
@@ -203,9 +246,12 @@ class StudioViewModel(
         name: String,
         category: String,
         pricePerSession: Int,
-        stock: Int
-    ): Result<Equipment> {
-        return repository.addEquipment(name, category, pricePerSession, stock)
+        stock: Int,
+        onResult: (Result<Equipment>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.addEquipment(name, category, pricePerSession, stock))
+        }
     }
 
     fun updateEquipment(
@@ -213,13 +259,21 @@ class StudioViewModel(
         name: String,
         category: String,
         pricePerSession: Int,
-        stock: Int
-    ): Result<Equipment> {
-        return repository.updateEquipment(equipmentId, name, category, pricePerSession, stock)
+        stock: Int,
+        onResult: (Result<Equipment>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.updateEquipment(equipmentId, name, category, pricePerSession, stock))
+        }
     }
 
-    fun deleteEquipment(equipmentId: String) {
-        repository.deleteEquipment(equipmentId)
+    fun deleteEquipment(
+        equipmentId: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.deleteEquipment(equipmentId))
+        }
     }
 
     // --- CRUDS 3: BOOKINGS ---
@@ -231,27 +285,40 @@ class StudioViewModel(
         date: String,
         timeSlot: String,
         durationHours: Int = 2,
-        bandId: String? = null
-    ): Result<Booking> {
-        return repository.createBooking(
-            studio = studio,
-            equipment = equipment,
-            bandName = bandName,
-            bookerName = bookerName,
-            date = date,
-            timeSlot = timeSlot,
-            durationHours = durationHours,
-            userEmail = _userEmail.value,
-            bandId = bandId
-        )
+        bandId: String? = null,
+        onResult: (Result<Booking>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = repository.createBooking(
+                studio = studio,
+                equipment = equipment,
+                bandName = bandName,
+                bookerName = bookerName,
+                date = date,
+                timeSlot = timeSlot,
+                durationHours = durationHours,
+                bandId = bandId
+            )
+            onResult(res)
+        }
     }
 
-    fun confirmBooking(bookingId: String) {
-        repository.confirmBooking(bookingId)
+    fun confirmBooking(
+        bookingId: String,
+        onResult: (Result<Booking>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.confirmBooking(bookingId))
+        }
     }
 
-    fun deleteBooking(bookingId: String) {
-        repository.deleteBooking(bookingId)
+    fun deleteBooking(
+        bookingId: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.deleteBooking(bookingId))
+        }
     }
 
     // --- CRUDS 4: BAND PROFILES ---
@@ -259,15 +326,12 @@ class StudioViewModel(
         bandName: String,
         genre: String,
         memberCount: Int,
-        contactPhone: String
-    ): Result<Band> {
-        return repository.addBand(
-            bandName = bandName,
-            genre = genre,
-            memberCount = memberCount,
-            contactPhone = contactPhone,
-            userId = _userEmail.value
-        )
+        contactPhone: String,
+        onResult: (Result<Band>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.addBand(bandName, genre, memberCount, contactPhone))
+        }
     }
 
     fun updateBand(
@@ -275,13 +339,21 @@ class StudioViewModel(
         bandName: String,
         genre: String,
         memberCount: Int,
-        contactPhone: String
-    ): Result<Band> {
-        return repository.updateBand(bandId, bandName, genre, memberCount, contactPhone)
+        contactPhone: String,
+        onResult: (Result<Band>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.updateBand(bandId, bandName, genre, memberCount, contactPhone))
+        }
     }
 
-    fun deleteBand(bandId: String) {
-        repository.deleteBand(bandId)
+    fun deleteBand(
+        bandId: String,
+        onResult: (Result<Unit>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(repository.deleteBand(bandId))
+        }
     }
 
     // --- CRUDS 5: LOCAL RECEIPTS (FILE STORAGE NON-ROOM) ---
