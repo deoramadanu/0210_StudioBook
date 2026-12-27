@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -46,6 +47,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -197,6 +199,7 @@ fun StudioSimulationScreen(
                 bandSearchQuery = bandSearchQuery,
                 receiptSearchQuery = receiptSearchQuery,
                 isAdmin = isAdmin,
+                isLoading = isLoading,
                 userName = userName,
                 userEmail = userEmail,
                 onLogout = {
@@ -226,6 +229,7 @@ private fun MainAppShell(
     bandSearchQuery: String,
     receiptSearchQuery: String,
     isAdmin: Boolean,
+    isLoading: Boolean,
     userName: String,
     userEmail: String,
     onLogout: () -> Unit
@@ -300,23 +304,47 @@ private fun MainAppShell(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "StudioBook",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (isAdmin) "Mode Admin • ACC Transfer & Kelola Studio"
-                            else "Rental Studio Musik & Tracking Slot Jadwal",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            Column {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = "StudioBook",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isAdmin) "Mode Admin • ACC Transfer & Kelola Studio"
+                                else "Rental Studio Musik & Tracking Slot Jadwal",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = {
+                                viewModel.refreshAllData { res ->
+                                    res.onSuccess {
+                                        showSnack("Data disinkronkan dari server MySQL")
+                                    }.onFailure { err ->
+                                        showSnack(err.message ?: "Gagal menyinkronkan data server")
+                                    }
+                                }
+                            },
+                            enabled = !isLoading
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Sinkronkan Data Server"
+                            )
+                        }
                     }
+                )
+                if (isLoading) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-            )
+            }
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
