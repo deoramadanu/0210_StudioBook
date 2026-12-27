@@ -188,10 +188,16 @@ class StudioViewModel(
         }
     }
 
-    fun refreshAllData() {
-        if (!_isLoggedIn.value) return
+    fun refreshAllData(onResult: ((Result<Unit>) -> Unit)? = null) {
+        if (!_isLoggedIn.value) {
+            onResult?.invoke(Result.failure(IllegalStateException("Sesi belum aktif.")))
+            return
+        }
         viewModelScope.launch {
-            repository.refreshAllData()
+            _isLoading.value = true
+            val res = repository.refreshAllData()
+            _isLoading.value = false
+            onResult?.invoke(res)
         }
     }
 
