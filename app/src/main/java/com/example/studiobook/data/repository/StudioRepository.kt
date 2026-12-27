@@ -202,23 +202,41 @@ class StudioRepository(
     // --- SYNC SEMUA DATA DARI MYSQL REST API ---
     suspend fun refreshAllData(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
+            var firstError: String? = null
+
             val studiosRes = apiService.getStudios()
             if (studiosRes.isSuccessful) {
                 _studios.value = studiosRes.body().orEmpty()
+            } else if (firstError == null) {
+                firstError = extractErrorMessage(studiosRes, "Gagal memuat daftar studio.")
             }
+
             val eqRes = apiService.getEquipment()
             if (eqRes.isSuccessful) {
                 _equipments.value = eqRes.body().orEmpty()
+            } else if (firstError == null) {
+                firstError = extractErrorMessage(eqRes, "Gagal memuat daftar alat musik.")
             }
+
             val bookingsRes = apiService.getBookings()
             if (bookingsRes.isSuccessful) {
                 _bookings.value = bookingsRes.body().orEmpty()
+            } else if (firstError == null) {
+                firstError = extractErrorMessage(bookingsRes, "Gagal memuat jadwal booking.")
             }
+
             val bandsRes = apiService.getBands()
             if (bandsRes.isSuccessful) {
                 _bands.value = bandsRes.body().orEmpty()
+            } else if (firstError == null) {
+                firstError = extractErrorMessage(bandsRes, "Gagal memuat profil band.")
             }
-            Result.success(Unit)
+
+            if (firstError != null) {
+                Result.failure(IllegalStateException(firstError))
+            } else {
+                Result.success(Unit)
+            }
         } catch (e: Exception) {
             Result.failure(friendlyException(e, "Gagal memuat data dari server."))
         }
