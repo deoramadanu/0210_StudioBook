@@ -55,9 +55,11 @@ fun StatSummaryCard(
     value: String,
     subtitle: String,
     icon: ImageVector,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
 ) {
     ElevatedCard(
+        onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.elevatedCardColors(
