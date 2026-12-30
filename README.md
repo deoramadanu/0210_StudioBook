@@ -86,4 +86,8 @@ Berikut adalah linimasa pengembangan proyek **StudioBook** yang direkonstruksi s
 
 ### 📅 Minggu 5 (27 Desember 2026)
 - **Sinkronisasi Manual Server MySQL & Penanganan Error API** (`1184901`, `6f5ed3f`, `45c147e`): Perbaikan propagasi pesan error REST API pada `StudioRepository.refreshAllData()`, penambahan state loading dan callback hasil sinkronisasi di `StudioViewModel.kt`, serta penambahan tombol **Refresh** di `TopAppBar` dan indikator `LinearProgressIndicator` pada `StudioScreen.kt`.
-- **Pengujian Otomatis End-to-End Backend (`0210_API_StudioBook`)**: Penambahan suite uji otomatis 17 skenario (`npm test` -> `scripts/test-api.js`) untuk verifikasi menyeluruh koneksi MySQL, Auth JWT, rotasi Refresh Token, 4 CRUDS server, anti-bentrok `409`, dan otorisasi Admin `403`.
+- **Pengujian Otomatis End-to-End Backend (`0210_API_StudioBook`)** (`6eba6c8`): Penambahan suite uji otomatis 17 skenario (`npm test` -> `scripts/test-api.js`) untuk verifikasi menyeluruh koneksi MySQL, Auth JWT, rotasi Refresh Token, 4 CRUDS server, anti-bentrok `409`, otorisasi Admin `403`, serta pembaruan `README.md` Minggu 5.
+
+### 📅 Minggu 6 (30 Desember 2026) — Final UI Polish & Persiapan Demo
+- **Tema Brand StudioBook (Midnight Stage Indigo & Amber Gold)** (`cbc6529`, `d7fc41e`): Penggantian palet default Material menjadi tema brand khusus StudioBook (mode terang kontras tinggi untuk presentasi proyektor dan mode gelap serasi) pada `Color.kt` dan `Theme.kt`.
+- **Format Rupiah, Badge Status Semantik & Poles Layar Utama** (`4bfc9da`, `7f28192`, `9cd600a`): Penambahan helper `formatRupiah` (`Rp85.000`) dan warna badge status semantik (Hijau `Confirmed`/`Tersedia`, Amber `Pending`, Merah `Perawatan`/`Habis`) di `StudioCard.kt` & `ReceiptsScreen.kt`, peningkatan Hero Banner gradien di `HomeTab`, header branded pada `LoginScreen`/`RegisterScreen`, badge peran di `ProfileTab`, serta tombol CTA emas kontras tinggi pada `WelcomeScreen`.
