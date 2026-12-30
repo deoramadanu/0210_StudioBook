@@ -1471,7 +1471,7 @@ private fun BookingFormDialog(
                         onClick = { selectedEquipment = eq },
                         label = {
                             Text(
-                                "${eq.name} (+Rp${eq.pricePerSession})",
+                                "${eq.name} (+${formatRupiah(eq.pricePerSession)})",
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
@@ -1480,10 +1480,10 @@ private fun BookingFormDialog(
 
                 HorizontalDivider()
                 Text(
-                    text = "Total Transfer ke Admin: Rp$estimatedTotal",
+                    text = "Total Transfer ke Admin: ${formatRupiah(estimatedTotal)}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.secondary
                 )
                 Text(
                     text = "Transfer ke rekening Admin dulu, lalu tunggu ACC admin. Tidak bisa dibatalkan/refund.",
@@ -1820,14 +1820,16 @@ private fun HomeTab(
                     value = "${studios.size} Room",
                     subtitle = "${studios.count { it.isAvailable }} tersedia",
                     icon = Icons.Default.LibraryMusic,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    onClick = onGoToStudios
                 )
                 StatSummaryCard(
                     title = "Jadwal Aktif",
                     value = "${bookings.size} Slot",
                     subtitle = "${bookings.count { it.status == "Confirmed" }} ter-ACC",
                     icon = Icons.Default.EventAvailable,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    onClick = onGoToBookings
                 )
             }
         }
@@ -1842,14 +1844,16 @@ private fun HomeTab(
                     value = "$bandsCount Band",
                     subtitle = "Siap pilih booking",
                     icon = Icons.Default.Groups,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    onClick = onGoToBands
                 )
                 StatSummaryCard(
                     title = "Arsip Lokal",
                     value = "$receiptsCount File",
                     subtitle = "JSON & Bukti Foto",
                     icon = Icons.Default.ReceiptLong,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    onClick = onGoToReceipts
                 )
             }
         }
