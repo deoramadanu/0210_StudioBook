@@ -35,6 +35,19 @@ import androidx.compose.ui.unit.dp
 import com.example.studiobook.data.model.Booking
 import com.example.studiobook.data.model.Equipment
 import com.example.studiobook.data.model.Studio
+import com.example.studiobook.ui.theme.StatusErrorBg
+import com.example.studiobook.ui.theme.StatusErrorText
+import com.example.studiobook.ui.theme.StatusSuccessBg
+import com.example.studiobook.ui.theme.StatusSuccessText
+import com.example.studiobook.ui.theme.StatusWarningBg
+import com.example.studiobook.ui.theme.StatusWarningText
+import java.text.NumberFormat
+import java.util.Locale
+
+fun formatRupiah(amount: Int): String {
+    val formatter = NumberFormat.getNumberInstance(Locale("in", "ID"))
+    return "Rp${formatter.format(amount)}"
+}
 
 @Composable
 fun StatSummaryCard(
@@ -46,23 +59,26 @@ fun StatSummaryCard(
 ) {
     ElevatedCard(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier
-                        .padding(8.dp)
+                        .padding(9.dp)
                         .size(20.dp)
                 )
             }
@@ -75,7 +91,8 @@ fun StatSummaryCard(
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
@@ -94,7 +111,10 @@ fun StudioItemCard(
 ) {
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)
     ) {
         Column(
@@ -127,27 +147,29 @@ fun StudioItemCard(
                         imageVector = Icons.Default.Groups,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.secondary
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "Maks. ${studio.capacity} orang",
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Text(
                     text = "•",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Rp${studio.pricePerHour}/jam",
+                    text = "${formatRupiah(studio.pricePerHour)}/jam",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary
                 )
             }
 
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 
             Text(
                 text = "Fasilitas: ${studio.facilities}",
@@ -161,7 +183,10 @@ fun StudioItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text(if (studio.isAvailable) "Booking Studio (2 Jam)" else "Tidak Tersedia")
+                Text(
+                    text = if (studio.isAvailable) "Booking Studio (2 Jam)" else "Sedang Perawatan",
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
@@ -177,7 +202,10 @@ fun EquipmentItemCard(
 ) {
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
         Column(
@@ -197,7 +225,7 @@ fun EquipmentItemCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer
                     ) {
                         Icon(
@@ -205,7 +233,7 @@ fun EquipmentItemCard(
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier
-                                .padding(8.dp)
+                                .padding(9.dp)
                                 .size(20.dp)
                         )
                     }
@@ -213,21 +241,24 @@ fun EquipmentItemCard(
                         Text(
                             text = equipment.name,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Kategori: ${equipment.category} • Stok: ${equipment.stock} unit",
+                            text = "${equipment.category} • Stok ${equipment.stock} unit",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        text = "Rp${equipment.pricePerSession}/sesi",
+                        text = "${formatRupiah(equipment.pricePerSession)}/sesi",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.secondary
                     )
                     StatusBadge(
                         text = if (equipment.isAvailable && equipment.stock > 0) "Tersedia" else "Habis",
@@ -237,7 +268,7 @@ fun EquipmentItemCard(
             }
 
             if (isAdmin) {
-                HorizontalDivider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -270,9 +301,14 @@ fun BookingItemCard(
     onConfirm: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isConfirmed = booking.status.equals("Confirmed", ignoreCase = true)
+
     ElevatedCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)
     ) {
         Column(
@@ -292,7 +328,8 @@ fun BookingItemCard(
                 )
                 StatusBadge(
                     text = booking.status,
-                    isPositive = booking.status == "Confirmed"
+                    isPositive = isConfirmed,
+                    isWarning = !isConfirmed
                 )
             }
 
@@ -345,7 +382,7 @@ fun BookingItemCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -353,13 +390,13 @@ fun BookingItemCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Total: Rp${booking.totalPrice}",
+                    text = "Total: ${formatRupiah(booking.totalPrice)}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.secondary
                 )
 
-                if (isAdmin && booking.status == "Pending") {
+                if (isAdmin && !isConfirmed) {
                     Button(
                         onClick = { onConfirm(booking.id) },
                         shape = RoundedCornerShape(10.dp)
@@ -381,26 +418,30 @@ fun BookingItemCard(
 @Composable
 fun StatusBadge(
     text: String,
-    isPositive: Boolean
+    isPositive: Boolean,
+    isWarning: Boolean = false
 ) {
+    val bgColor = when {
+        isPositive -> StatusSuccessBg
+        isWarning -> StatusWarningBg
+        else -> StatusErrorBg
+    }
+    val textColor = when {
+        isPositive -> StatusSuccessText
+        isWarning -> StatusWarningText
+        else -> StatusErrorText
+    }
+
     Surface(
         shape = RoundedCornerShape(50),
-        color = if (isPositive) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.errorContainer
-        }
+        color = bgColor
     ) {
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isPositive) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onErrorContainer
-            }
+            fontWeight = FontWeight.Bold,
+            color = textColor
         )
     }
 }
