@@ -101,6 +101,7 @@ import com.example.studiobook.ui.viewmodel.StudioViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -708,6 +709,31 @@ private fun MainAppShell(
 
 private fun todayDateString(): String {
     return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+}
+
+private fun isSlotAlreadyPassed(validDate: String, timeSlot: String): Boolean {
+    val dateParts = validDate.split("-")
+    if (dateParts.size != 3) return false
+    val year = dateParts[0].toIntOrNull() ?: return false
+    val month = dateParts[1].toIntOrNull() ?: return false
+    val day = dateParts[2].toIntOrNull() ?: return false
+
+    val startRaw = timeSlot.substringBefore("-").trim()
+    val timeParts = startRaw.split(":")
+    if (timeParts.size != 2) return false
+    val hour = timeParts[0].toIntOrNull() ?: return false
+    val minute = timeParts[1].toIntOrNull() ?: return false
+
+    val slotCal = Calendar.getInstance().apply {
+        set(Calendar.YEAR, year)
+        set(Calendar.MONTH, month - 1)
+        set(Calendar.DAY_OF_MONTH, day)
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    return System.currentTimeMillis() > slotCal.timeInMillis
 }
 
 private fun normalizeValidDate(rawDate: String): String? {
@@ -1538,6 +1564,10 @@ private fun BookingFormDialog(
                     val chosenSlot = selectedSlot
                     if (chosenSlot == null) {
                         formError = "Jam / slot waktu wajib dipilih!"
+                        return@Button
+                    }
+                    if (isSlotAlreadyPassed(cleanDate, chosenSlot)) {
+                        formError = "Tanggal atau jam slot sudah lewat! Pilih jadwal yang akan datang."
                         return@Button
                     }
                     if (!hasTransferred) {
