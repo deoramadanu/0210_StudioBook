@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -73,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1596,15 +1598,23 @@ private fun StudioFormDialog(
                 )
                 OutlinedTextField(
                     value = capacityText,
-                    onValueChange = { capacityText = it; formError = null },
+                    onValueChange = { input ->
+                        capacityText = input.filter { it.isDigit() }.take(3)
+                        formError = null
+                    },
                     label = { Text("Kapasitas (Orang) *") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = priceText,
-                    onValueChange = { priceText = it; formError = null },
+                    onValueChange = { input ->
+                        priceText = input.filter { it.isDigit() }.take(9)
+                        formError = null
+                    },
                     label = { Text("Harga per Jam (Rp) *") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1695,15 +1705,23 @@ private fun EquipmentFormDialog(
                 )
                 OutlinedTextField(
                     value = priceText,
-                    onValueChange = { priceText = it; formError = null },
+                    onValueChange = { input ->
+                        priceText = input.filter { it.isDigit() }.take(9)
+                        formError = null
+                    },
                     label = { Text("Tarif per Sesi (Rp) *") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = stockText,
-                    onValueChange = { stockText = it; formError = null },
+                    onValueChange = { input ->
+                        stockText = input.filter { it.isDigit() }.take(4)
+                        formError = null
+                    },
                     label = { Text("Stok Unit *") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
