@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.studiobook.data.model.Band
 
@@ -340,16 +342,24 @@ private fun BandFormDialog(
                 )
                 OutlinedTextField(
                     value = membersText,
-                    onValueChange = { membersText = it; formError = null },
+                    onValueChange = { input ->
+                        membersText = input.filter { it.isDigit() }.take(2)
+                        formError = null
+                    },
                     label = { Text("Jumlah Personel *") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = contactPhone,
-                    onValueChange = { contactPhone = it; formError = null },
-                    label = { Text("Kontak Ketua (Opsional)") },
+                    onValueChange = { input ->
+                        contactPhone = input.filter { it.isDigit() }.take(15)
+                        formError = null
+                    },
+                    label = { Text("Kontak Ketua (Opsional, angka)") },
                     placeholder = { Text("0812xxxxxxxx") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -377,7 +387,12 @@ private fun BandFormDialog(
                     formError = "Jumlah personel minimal 1 orang!"
                     return@Button
                 }
-                onSave(bandName.trim(), genre.trim(), parsedMembers, contactPhone.trim())
+                val cleanPhone = contactPhone.trim()
+                if (cleanPhone.isNotEmpty() && !cleanPhone.matches(Regex("""^\d{9,15}$"""))) {
+                    formError = "Nomor kontak wajib berupa angka (9-15 digit)!"
+                    return@Button
+                }
+                onSave(bandName.trim(), genre.trim(), parsedMembers, cleanPhone)
             }) {
                 Text("Simpan")
             }
