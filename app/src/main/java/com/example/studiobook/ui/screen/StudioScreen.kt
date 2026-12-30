@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -87,8 +88,13 @@ import com.example.studiobook.data.model.LocalReceipt
 import com.example.studiobook.data.model.Studio
 import com.example.studiobook.ui.component.EquipmentItemCard
 import com.example.studiobook.ui.component.StatSummaryCard
+import com.example.studiobook.ui.component.StatusBadge
 import com.example.studiobook.ui.component.StudioItemCard
+import com.example.studiobook.ui.component.formatRupiah
 import com.example.studiobook.ui.navigation.Screen
+import com.example.studiobook.ui.theme.StageNavy
+import com.example.studiobook.ui.theme.StageNavyDark
+import com.example.studiobook.ui.theme.StudioGoldBright
 import com.example.studiobook.ui.viewmodel.StudioViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -728,7 +734,11 @@ private fun StudioBookingCard(
 
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 3.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -745,24 +755,11 @@ private fun StudioBookingCard(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (isConfirmed)
-                        MaterialTheme.colorScheme.primaryContainer
-                    else
-                        MaterialTheme.colorScheme.errorContainer
-                ) {
-                    Text(
-                        text = if (isConfirmed) "Confirmed" else "Pending",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isConfirmed)
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        else
-                            MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
+                StatusBadge(
+                    text = if (isConfirmed) "Confirmed" else "Pending",
+                    isPositive = isConfirmed,
+                    isWarning = !isConfirmed
+                )
             }
 
             Text(
@@ -831,10 +828,10 @@ private fun StudioBookingCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Total: Rp${booking.totalPrice}",
+                    text = "Total: ${formatRupiah(booking.totalPrice)}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.secondary
                 )
 
                 Row(
@@ -1014,12 +1011,16 @@ private fun WelcomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StudioGoldBright,
+                        contentColor = StageNavyDark
+                    )
                 ) {
                     Text(
                         text = "Masuk & Login",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
                 Text(
@@ -1071,12 +1072,39 @@ private fun LoginScreen(
 
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = StageNavyDark
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LibraryMusic,
+                            contentDescription = null,
+                            tint = StudioGoldBright,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "STUDIOBOOK",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                    }
+                }
                 Text(
                     text = "Masuk ke StudioBook",
                     style = MaterialTheme.typography.headlineSmall,
@@ -1185,12 +1213,39 @@ private fun RegisterScreen(
 
         ElevatedCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.elevatedCardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = StageNavyDark
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LibraryMusic,
+                            contentDescription = null,
+                            tint = StudioGoldBright,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "AKUN BARU • USER",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                    }
+                }
                 Text(
                     text = "Daftar Akun StudioBook",
                     style = MaterialTheme.typography.headlineSmall,
@@ -1710,28 +1765,46 @@ private fun HomeTab(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                )
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(StageNavyDark, StageNavy, Color(0xFF2B3B55))
+                            )
+                        )
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = StudioGoldBright.copy(alpha = 0.18f)
+                    ) {
+                        Text(
+                            text = if (isAdmin) "MODE ADMIN • LIVE MYSQL" else "PENYEWA STUDIO • LIVE MYSQL",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = StudioGoldBright
+                        )
+                    }
                     Text(
                         text = if (isAdmin) "Halo Admin, $userName!" else "Halo, $userName!",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
                     )
                     Text(
                         text = if (isAdmin)
-                            "Cek transfer masuk, ACC jadwal band, dan kelola ketersediaan studio & alat."
+                            "Verifikasi transfer masuk, ACC jadwal band, dan kelola ketersediaan studio & alat secara real-time."
                         else
-                            "Transfer ke admin dulu lalu tunggu ACC, kelola profil band, dan simpan struk lokal.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                            "Pilih ruang studio favorit, hindari bentrok slot jadwal, kelola profil band, dan simpan struk lokal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.82f)
                     )
                 }
             }
@@ -2099,12 +2172,18 @@ private fun ProfileTab(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Text(
-                        text = if (isAdmin) "ADMIN" else "USER",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isAdmin) StageNavyDark else MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = if (isAdmin) "ADMIN" else "USER",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isAdmin) StudioGoldBright else MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
                 }
                 HorizontalDivider()
                 OutlinedButton(
