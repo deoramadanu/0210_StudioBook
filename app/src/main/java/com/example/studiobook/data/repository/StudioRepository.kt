@@ -21,6 +21,7 @@ import org.json.JSONObject
 import retrofit2.Response
 import java.io.IOException
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 
 class StudioRepository(
@@ -435,6 +436,31 @@ class StudioRepository(
         }
     }
 
+    private fun isSlotInPast(validDate: String, timeSlot: String): Boolean {
+        val dateParts = validDate.split("-")
+        if (dateParts.size != 3) return false
+        val year = dateParts[0].toIntOrNull() ?: return false
+        val month = dateParts[1].toIntOrNull() ?: return false
+        val day = dateParts[2].toIntOrNull() ?: return false
+
+        val startTimeRaw = timeSlot.substringBefore("-").trim()
+        val timeParts = startTimeRaw.split(":")
+        if (timeParts.size != 2) return false
+        val hour = timeParts[0].toIntOrNull() ?: return false
+        val minute = timeParts[1].toIntOrNull() ?: return false
+
+        val slotCal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month - 1)
+            set(Calendar.DAY_OF_MONTH, day)
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return System.currentTimeMillis() > slotCal.timeInMillis
+    }
+
     // --- CRUDS 3: BOOKINGS (Anti-Bentrok Server, Non-Refundable, ACC & Auto-Purge) ---
     suspend fun createBooking(
         studio: Studio,
@@ -455,8 +481,13 @@ class StudioRepository(
         if (cleanSlot.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Jam / slot waktu wajib dipilih!"))
         val normalizedDate = normalizeValidDate(date)
             ?: return@withContext Result.failure(
-                IllegalArgumentException("Format tanggal harus YYYY-MM-DD (contoh: 2026-12-20)!")
+                IllegalArgumentException("Format tanggal harus YYYY-MM-DD (contoh: 2026-12-31)!")
             )
+        if (isSlotInPast(normalizedDate, cleanSlot)) {
+            return@withContext Result.failure(
+                IllegalArgumentException("Tanggal atau jam slot sudah lewat! Pilih jadwal yang akan datang.")
+            )
+        }
 
         try {
             val payload = Booking(
