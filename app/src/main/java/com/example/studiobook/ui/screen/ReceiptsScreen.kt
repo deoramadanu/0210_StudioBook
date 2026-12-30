@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.studiobook.data.model.LocalReceipt
+import com.example.studiobook.ui.component.formatRupiah
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -270,10 +271,10 @@ private fun LocalReceiptCard(
                     }
                 }
                 Text(
-                    text = "Rp${receipt.totalPrice}",
+                    text = formatRupiah(receipt.totalPrice),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.secondary
                 )
             }
 
